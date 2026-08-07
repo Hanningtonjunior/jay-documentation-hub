@@ -1,0 +1,14 @@
+.next
+node_modules
+.env
+.env.local
+out
+dist
+coverage
+*.log
+
+# Local environment / build metadata
+.env*
+!.env.example
+*.tsbuildinfo
+.vercel

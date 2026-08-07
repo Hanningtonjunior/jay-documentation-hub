@@ -1,0 +1,27 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "incremental": false,
+    "noEmit": true
+  },
+  "include": [
+    "next-env.d.ts",
+    "lib/jay-mail.ts",
+    "lib/jay-mail-templates.ts",
+    "lib/jay-mail-events.ts",
+    "lib/email.ts",
+    "app/api/consultation/route.ts",
+    "app/api/flight-request/route.ts",
+    "app/api/visa-request/route.ts",
+    "app/api/hotels/route.ts",
+    "app/api/travel-advisor/route.ts",
+    "app/api/portal/documents/route.ts",
+    "app/api/stripe/webhook/route.ts",
+    "app/api/flights/orders/route.ts",
+    "app/api/visa/applications/route.ts",
+    "app/api/contact/route.ts",
+    "app/api/admin/[resource]/[id]/route.ts",
+    "app/api/payments/checkout/route.ts"
+  ],
+  "exclude": ["node_modules", ".next", "outputs"]
+}

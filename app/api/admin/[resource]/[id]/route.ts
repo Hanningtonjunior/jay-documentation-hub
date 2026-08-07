@@ -1,0 +1,62 @@
+import { NextRequest, NextResponse } from "next/server";
+import { adminResources } from "@/lib/admin-resources";
+import { requireAdmin } from "@/lib/auth";
+import { sendStatusUpdateEmail } from "@/lib/email";
+import { auditLog } from "@/lib/logging";
+import { hasValidOrigin } from "@/lib/security";
+import { createSupabaseAdminClient } from "@/lib/supabase";
+
+type Params = { params: Promise<{ resource: string; id: string }> };
+
+function normalizePayload(payload: Record<string, unknown>) {
+  return Object.fromEntries(
+    Object.entries(payload).map(([key, value]) => {
+      if (key === "tags" && typeof value === "string") {
+        return [key, value.split(",").map((tag) => tag.trim()).filter(Boolean)];
+      }
+      if (value === "") return [key, null];
+      return [key, value];
+    })
+  );
+}
+
+export async function PATCH(request: NextRequest, { params }: Params) {
+  if (!hasValidOrigin(request)) return NextResponse.json({ message: "Invalid request origin." }, { status: 403 });
+  const user = await requireAdmin();
+  const { resource, id } = await params;
+  const config = adminResources[resource];
+  if (!config) return NextResponse.json({ message: "Unknown resource." }, { status: 404 });
+
+  const payload = normalizePayload(await request.json());
+  const supabase = createSupabaseAdminClient();
+  const { data: previous } = await supabase.from(config.table).select("*").eq("id", id).maybeSingle();
+  const { data, error } = await supabase.from(config.table).update(payload).eq("id", id).select("*").single();
+  if (error) return NextResponse.json({ message: error.message }, { status: 500 });
+
+  await auditLog({ actorId: user.id, action: "update", entityTable: config.table, entityId: id, metadata: payload });
+  if (payload.status && previous?.status !== payload.status && data.email) {
+    await sendStatusUpdateEmail(
+      data.email,
+      String(payload.status),
+      config.title.toLowerCase(),
+      resource,
+      id,
+    );
+  }
+  return NextResponse.json({ data });
+}
+
+export async function DELETE(request: NextRequest, { params }: Params) {
+  if (!hasValidOrigin(request)) return NextResponse.json({ message: "Invalid request origin." }, { status: 403 });
+  const user = await requireAdmin();
+  const { resource, id } = await params;
+  const config = adminResources[resource];
+  if (!config) return NextResponse.json({ message: "Unknown resource." }, { status: 404 });
+
+  const supabase = createSupabaseAdminClient();
+  const { error } = await supabase.from(config.table).delete().eq("id", id);
+  if (error) return NextResponse.json({ message: error.message }, { status: 500 });
+
+  await auditLog({ actorId: user.id, action: "delete", entityTable: config.table, entityId: id });
+  return NextResponse.json({ ok: true });
+}

@@ -1,0 +1,33 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: 0 0% 100%;
+  --foreground: 222 72% 15%;
+  --border: 218 31% 91%;
+  --input: 218 31% 91%;
+  --ring: 222 100% 52%;
+}
+
+* {
+  @apply border-border;
+}
+
+body {
+  @apply bg-background text-foreground antialiased;
+}
+
+.aviation-gradient {
+  background:
+    radial-gradient(circle at 15% 20%, rgba(29, 116, 255, 0.14), transparent 28%),
+    linear-gradient(135deg, rgba(10, 75, 255, 0.10), rgba(255, 255, 255, 0) 48%),
+    #ffffff;
+}
+
+.grid-pattern {
+  background-image:
+    linear-gradient(rgba(10, 75, 255, 0.06) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(10, 75, 255, 0.06) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
