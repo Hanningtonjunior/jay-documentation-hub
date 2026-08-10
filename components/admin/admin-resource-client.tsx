@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { AdminResource, leadStatuses } from "@/lib/admin-resources";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -28,9 +29,6 @@ export function AdminResourceClient({ resourceKey, config }: { resourceKey: stri
 
   const visibleColumns = useMemo(() => ["created_at", ...config.fields.slice(0, 6).map((field) => field.key)], [config.fields]);
   
-  const [uploading, setUploading] =
-  useState(false);
-
   const load = useCallback(async () => {
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize), search });
     if (status) params.set("status", status);
@@ -98,7 +96,7 @@ config.fields.forEach((field) => {
           {config.status ? (
             <select className="rounded-md border px-3 text-sm" value={status} onChange={(event) => setStatus(event.target.value)}>
               <option value="">All statuses</option>
-              {leadStatuses.map((item) => <option key={item}>{item}</option>)}
+              {(config.statusOptions || leadStatuses).map((item) => <option key={item}>{item}</option>)}
             </select>
           ) : <span />}
           <Button type="button" onClick={() => { setPage(1); void load(); }}>Search</Button>
@@ -106,7 +104,7 @@ config.fields.forEach((field) => {
         </div>
       </div>
 
-      <form onSubmit={submit} className="grid gap-4 rounded-lg border bg-white p-5 shadow-sm">
+      {!config.readOnly ? <form onSubmit={submit} className="grid gap-4 rounded-lg border bg-white p-5 shadow-sm">
         <h2 className="text-lg font-semibold text-accent">{editing ? "Edit Record" : "Create Record"}</h2>
         <div className="grid gap-4 md:grid-cols-2">
           {config.fields.map((field) => {
@@ -134,7 +132,7 @@ config.fields.forEach((field) => {
           {editing ? <Button type="button" variant="outline" onClick={() => setEditing(null)}>Cancel</Button> : null}
         </div>
         {message ? <p className="text-sm font-medium text-primary">{message}</p> : null}
-      </form>
+      </form> : null}
 
       <div className="overflow-x-auto rounded-lg border bg-white shadow-sm">
         <table className="w-full min-w-[900px] text-left text-sm">
@@ -161,8 +159,9 @@ config.fields.forEach((field) => {
   </td>
 ))}
                 <td className="space-x-2 px-4 py-3">
-                  <Button type="button" size="sm" variant="outline" onClick={() => setEditing(row)}>Edit</Button>
-                  <Button type="button" size="sm" variant="ghost" onClick={() => remove(row.id)}>Delete</Button>
+                  {config.detailPath && row.id ? <Button asChild size="sm"><Link href={`${config.detailPath}/${row.id}`}>View</Link></Button> : null}
+                  {!config.readOnly ? <Button type="button" size="sm" variant="outline" onClick={() => setEditing(row)}>Edit</Button> : null}
+                  {!config.readOnly ? <Button type="button" size="sm" variant="ghost" onClick={() => remove(row.id)}>Delete</Button> : null}
                 </td>
               </tr>
             ))}

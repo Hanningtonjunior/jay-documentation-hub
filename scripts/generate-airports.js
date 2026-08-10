@@ -1,11 +1,6 @@
 const fs = require('fs');
 const path = require('path');
 const https = require('https');
-const { pipeline } = require('stream');
-const { promisify } = require('util');
-const stream = require('stream');
-const pipelineAsync = promisify(pipeline);
-
 // ─── URLs ────────────────────────────────────────────────────────
 const OURAIRPORTS_URL =
   'https://davidmegginson.github.io/ourairports-data/airports.csv';

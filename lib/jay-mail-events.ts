@@ -63,8 +63,18 @@ export type JayMailEventVariables = {
     bookingId: string;
     orderId: string;
     status: string;
+    customerName: string;
+    route: string;
+    airline: string;
+    departure: string;
+    arrival: string;
+    bookingReference: string;
+    ticketNumbers: string[];
+    flightNumbers: string[];
     amount?: string;
     currency?: string;
+    bookingUrl: string;
+    supportContact: string;
   };
   "visa.application_created": {
     applicationId: string;

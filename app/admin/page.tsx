@@ -3,6 +3,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { adminResources } from "@/lib/admin-resources";
+import { requireAdmin } from "@/lib/auth";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
@@ -28,7 +29,25 @@ async function countTable(table: string, status?: string) {
   }
 }
 
+async function bookingFinancials() {
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) return { revenue: 0, supplier: 0, profit: 0 };
+  const supabase = createSupabaseAdminClient();
+  const { data } = await supabase
+    .from("flight_bookings")
+    .select("customer_amount, supplier_amount, markup_amount")
+    .in("status", ["booked", "ticketed"]);
+  return (data || []).reduce(
+    (totals, row) => ({
+      revenue: totals.revenue + Number(row.customer_amount || 0),
+      supplier: totals.supplier + Number(row.supplier_amount || 0),
+      profit: totals.profit + Number(row.markup_amount || 0),
+    }),
+    { revenue: 0, supplier: 0, profit: 0 },
+  );
+}
+
 export default async function AdminDashboardPage() {
+  await requireAdmin();
   const leadTables = [
     "flight_requests",
     "visa_requests",
@@ -52,14 +71,17 @@ export default async function AdminDashboardPage() {
     await Promise.all(leadTables.map((table) => countTable(table, "Converted")))
   ).reduce((sum, value) => sum + value, 0);
 
-  const revenue = 0;
+  const financials = await bookingFinancials();
 
   const metrics = [
     ["Total Leads", totalLeads],
     ["New Leads", newLeads],
     ["Active Leads", activeLeads],
     ["Conversions", conversions],
-    ["Revenue", `$${revenue.toFixed(2)}`],
+    ["Booking Revenue", `$${financials.revenue.toFixed(2)}`],
+    ["Booking Profit", `$${financials.profit.toFixed(2)}`],
+    ["Flight Bookings", await countTable("flight_bookings")],
+    ["Booking Pending", await countTable("flight_bookings", "payment_received_booking_pending")],
     ["Flight Requests", await countTable("flight_requests")],
     ["Visa Requests", await countTable("visa_requests")],
     ["Consultations", await countTable("consultations")],
@@ -81,7 +103,7 @@ export default async function AdminDashboardPage() {
           </div>
         </div>
 
-        <div className="mt-8 grid gap-4 md:grid-cols-5">
+        <div className="mt-8 grid gap-4 md:grid-cols-3 lg:grid-cols-5">
           {metrics.map(([label, value]) => (
             <Card key={String(label)}>
               <CardContent className="p-5">

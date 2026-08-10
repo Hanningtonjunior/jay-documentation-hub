@@ -1,90 +1,159 @@
 "use client";
 
 import { Suspense, useEffect, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { CheckCircle2, Clock3, Printer } from "lucide-react";
+import { Button } from "@/components/ui/button";
+
+type Booking = {
+  id: string;
+  status: string;
+  airline?: string | null;
+  origin?: string | null;
+  destination?: string | null;
+  departure?: string | null;
+  arrival?: string | null;
+  flightNumbers: string[];
+  operatingCarriers: string[];
+  passengers: Array<{ firstName: string; lastName: string; passengerType: string }>;
+  bookingReference?: string | null;
+  ticketNumbers: string[];
+  amountPaid: number;
+  currency: string;
+  cancellationStatus?: string | null;
+  refundStatus?: string | null;
+};
+
+type SessionResponse = {
+  paymentStatus?: string;
+  booking?: Booking;
+  message?: string;
+};
+
+const finalStatuses = new Set(["booked", "ticketed", "cancelled", "refunded"]);
+
+function displayDate(value?: string | null) {
+  return value ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "Not available";
+}
 
 function PaymentSuccessContent() {
-  const params = useSearchParams();
-
-  const sessionId = params.get("session_id");
-
-  const [status, setStatus] = useState("Verifying payment...");
+  const sessionId = useSearchParams().get("session_id");
+  const [data, setData] = useState<SessionResponse | null>(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    if (!sessionId) return;
-
-    async function verify() {
-      const res = await fetch(
-        `/api/payments/session?session_id=${sessionId}`
-      );
-
-      const session = await res.json();
-
-      if (session.payment_status !== "paid") {
-        setStatus("Payment not completed.");
-        return;
-      }
-
-      setStatus("Payment verified. Creating airline booking...");
-
-      const passengers = JSON.parse(
-        sessionStorage.getItem("bookingPassengers") || "[]"
-      );
-
-      const offer = JSON.parse(
-        sessionStorage.getItem("selectedOffer") || "{}"
-      );
-console.log("Selected Offer:", offer);
-console.log("Offer Total:", offer.total_amount);
-console.log("Offer Currency:", offer.total_currency);
-      const order = await fetch("/api/flights/orders", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-  offer,
-  offerId: offer.id,
-  amount: offer.total_amount,
-  currency: offer.total_currency,
-  passengers,
-}),
-      });
-
-      if (!order.ok) {
-        setStatus("Payment received. Airline booking failed.");
-        return;
-      }
-
-      setStatus("🎉 Booking confirmed.");
+    if (!sessionId) {
+      setError("The payment session ID is missing.");
+      return;
     }
 
-    verify();
+    let cancelled = false;
+    let timer: number | undefined;
+    async function load() {
+      try {
+        const response = await fetch(
+          `/api/payments/session?session_id=${encodeURIComponent(sessionId!)}`,
+          { cache: "no-store" },
+        );
+        const json = (await response.json()) as SessionResponse;
+        if (cancelled) return;
+        if (!response.ok) {
+          setError(json.message || "Unable to load the booking.");
+          return;
+        }
+        setData(json);
+        if (json.booking && !finalStatuses.has(json.booking.status)) {
+          timer = window.setTimeout(load, 2_500);
+        }
+      } catch {
+        if (!cancelled) setError("Unable to load the booking.");
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+      if (timer) window.clearTimeout(timer);
+    };
   }, [sessionId]);
 
-  return (
-    <main className="mx-auto max-w-3xl py-20 text-center">
-      <h1 className="text-4xl font-bold text-green-600">
-        Payment Successful 🎉
-      </h1>
+  if (error) {
+    return (
+      <main className="mx-auto max-w-3xl px-5 py-20 text-center">
+        <h1 className="text-3xl font-bold text-slate-900">Booking status unavailable</h1>
+        <p className="mt-4 text-slate-600">{error}</p>
+        <Button asChild className="mt-8"><Link href="/portal">Open dashboard</Link></Button>
+      </main>
+    );
+  }
 
-      <p className="mt-6 text-lg">{status}</p>
+  const booking = data?.booking;
+  if (!booking) {
+    return (
+      <main className="mx-auto max-w-3xl px-5 py-20 text-center">
+        <Clock3 className="mx-auto h-12 w-12 animate-pulse text-sky-600" />
+        <h1 className="mt-5 text-3xl font-bold">Verifying payment</h1>
+        <p className="mt-3 text-slate-600">We are loading your persisted booking status.</p>
+      </main>
+    );
+  }
+
+  const confirmed = booking.status === "booked" || booking.status === "ticketed";
+  return (
+    <main className="mx-auto max-w-4xl px-5 py-14 print:py-4">
+      <section className="rounded-3xl border bg-white p-6 shadow-xl sm:p-10 print:border-0 print:shadow-none">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            {confirmed ? <CheckCircle2 className="h-12 w-12 text-green-600" /> : <Clock3 className="h-12 w-12 text-amber-600" />}
+            <h1 className="mt-4 text-3xl font-bold text-slate-900">
+              {confirmed ? "Booking confirmed" : "Payment received — booking pending"}
+            </h1>
+            <p className="mt-2 text-slate-600">
+              {confirmed
+                ? "Your airline order was created successfully."
+                : "Your payment is secure. We are finalizing the airline booking and will email you when it is confirmed."}
+            </p>
+          </div>
+          <span className="rounded-full bg-slate-100 px-4 py-2 text-sm font-semibold uppercase tracking-wide text-slate-700">
+            {booking.status.replaceAll("_", " ")}
+          </span>
+        </div>
+
+        <div className="mt-8 grid gap-5 rounded-2xl bg-slate-50 p-6 sm:grid-cols-2">
+          <div><p className="text-sm text-slate-500">Airline</p><p className="font-semibold">{booking.airline || "Pending"}</p></div>
+          <div><p className="text-sm text-slate-500">Route</p><p className="font-semibold">{[booking.origin, booking.destination].filter(Boolean).join(" → ") || "Pending"}</p></div>
+          <div><p className="text-sm text-slate-500">Departure</p><p className="font-semibold">{displayDate(booking.departure)}</p></div>
+          <div><p className="text-sm text-slate-500">Arrival</p><p className="font-semibold">{displayDate(booking.arrival)}</p></div>
+          <div><p className="text-sm text-slate-500">Flight numbers</p><p className="font-semibold">{booking.flightNumbers.join(", ") || "Pending"}</p></div>
+          <div><p className="text-sm text-slate-500">Booking reference / PNR</p><p className="font-semibold">{booking.bookingReference || "Pending"}</p></div>
+          <div><p className="text-sm text-slate-500">Ticket numbers</p><p className="font-semibold">{booking.ticketNumbers.join(", ") || "Not issued yet"}</p></div>
+          <div><p className="text-sm text-slate-500">Amount paid</p><p className="font-semibold">{booking.currency} {booking.amountPaid.toFixed(2)}</p></div>
+        </div>
+
+        <div className="mt-7">
+          <h2 className="text-lg font-bold">Passengers</h2>
+          <div className="mt-3 divide-y rounded-xl border">
+            {booking.passengers.map((passenger, index) => (
+              <div key={`${passenger.firstName}-${passenger.lastName}-${index}`} className="flex justify-between p-4">
+                <span className="font-medium">{passenger.firstName} {passenger.lastName}</span>
+                <span className="text-sm text-slate-500">{passenger.passengerType}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="mt-8 flex flex-wrap gap-3 print:hidden">
+          <Button type="button" variant="outline" onClick={() => window.print()}><Printer className="mr-2 h-4 w-4" />Print itinerary</Button>
+          <Button asChild><Link href={`/portal/bookings/${booking.id}`}>View dashboard booking</Link></Button>
+        </div>
+      </section>
     </main>
   );
 }
 
 export default function PaymentSuccessPage() {
   return (
-    <Suspense
-      fallback={(
-        <main className="mx-auto max-w-3xl py-20 text-center">
-          <h1 className="text-4xl font-bold text-green-600">
-            Payment Successful 🎉
-          </h1>
-          <p className="mt-6 text-lg">Verifying payment...</p>
-        </main>
-      )}
-    >
+    <Suspense fallback={<main className="mx-auto max-w-3xl py-20 text-center">Loading booking…</main>}>
       <PaymentSuccessContent />
     </Suspense>
   );

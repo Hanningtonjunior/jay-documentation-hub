@@ -1,182 +1,123 @@
 import { NextRequest, NextResponse } from "next/server";
+import { getCurrentUser } from "@/lib/auth";
 import { createDuffelOfferRequest } from "@/lib/duffel";
+import { calculateFlightPrice, summarizeItinerary } from "@/lib/flight-bookings";
 import { rateLimit } from "@/lib/rate-limit";
 import { hasValidOrigin } from "@/lib/security";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { flightSearchSchema } from "@/lib/validations";
 
-type DuffelOffer = {
+export const dynamic = "force-dynamic";
+
+type DuffelOffer = Record<string, unknown> & {
   id: string;
   total_amount?: string;
   total_currency?: string;
-  owner?: { name?: string };
   expires_at?: string;
 };
 
+function isDuffelOffer(value: unknown): value is DuffelOffer {
+  return typeof value === "object" && value !== null && typeof (value as { id?: unknown }).id === "string";
+}
+
 export async function POST(request: NextRequest) {
-  if (
-    process.env.NODE_ENV === "production" &&
-    !hasValidOrigin(request)
-  ) {
-    return NextResponse.json(
-      { message: "Invalid request origin." },
-      { status: 403 }
-    );
-  }
+  try {
+    if (!hasValidOrigin(request)) {
+      return NextResponse.json({ message: "Invalid request origin." }, { status: 403 });
+    }
 
-  const ip = request.headers.get("x-forwarded-for") || "local";
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+    if (!rateLimit(`duffel-offers:${ip}`).ok) {
+      return NextResponse.json({ message: "Too many requests." }, { status: 429 });
+    }
 
-const body = await request.json();
+    const parsed = flightSearchSchema.safeParse(await request.json());
+    if (!parsed.success || parsed.data.revalidate) {
+      return NextResponse.json(
+        { message: "Invalid flight search.", errors: parsed.success ? undefined : parsed.error.flatten() },
+        { status: 400 },
+      );
+    }
 
-if (body.revalidate && body.offerId) {
-  const supabase = createSupabaseAdminClient();
-
-  const { data: offer } = await supabase
-    .from("duffel_offers")
-    .select("raw_offer")
-    .eq("duffel_offer_id", body.offerId)
-    .single();
-
-  if (!offer) {
-    return NextResponse.json(
-      { message: "Offer not found." },
-      { status: 404 }
-    );
-  }
-
-  return NextResponse.json({
-    offer: offer.raw_offer,
-    live: true,
-  });
-}
-  if (!rateLimit(`duffel-offers:${ip}`).ok) {
-    return NextResponse.json(
-      { message: "Too many requests." },
-      { status: 429 }
-    );
-  }
-
-  const parsed = flightSearchSchema.safeParse(body);
-
-  if (!parsed.success) {
-    return NextResponse.json(
+    const data = parsed.data;
+    const adults = data.adults ?? 1;
+    const children = data.children ?? 0;
+    const passengers = [
+      ...Array.from({ length: adults }, () => ({ type: "adult" as const })),
+      ...Array.from({ length: children }, () => ({ type: "child" as const })),
+    ];
+    const slices = [
       {
-        message: "Invalid flight search.",
-        errors: parsed.error.flatten(),
+        origin: data.origin!,
+        destination: data.destination!,
+        departure_date: data.departureDate!,
       },
-      { status: 400 }
-    );
-  }
+    ];
+    if (data.tripType === "round_trip" && data.returnDate) {
+      slices.push({
+        origin: data.destination!,
+        destination: data.origin!,
+        departure_date: data.returnDate,
+      });
+    }
 
-  const data = parsed.data;
-
-  const adults = data.adults ?? 1;
-const children = data.children ?? 0;
-
-const passengers = [
-  ...Array.from({ length: adults }, () => ({
-    type: "adult" as const,
-  })),
-  ...Array.from({ length: children }, () => ({
-    type: "child" as const,
-  })),
-];
-
-  if (!data.origin || !data.destination || !data.departureDate) {
-  return NextResponse.json(
-    { message: "Missing required search fields." },
-    { status: 400 }
-  );
-}
-
-const slices = [
-  {
-    origin: data.origin,
-    destination: data.destination,
-    departure_date: data.departureDate,
-  },
-];
-
-  if (
-    data.tripType === "round_trip" &&
-    data.returnDate
-  ) {
-    slices.push({
-      origin: data.destination,
-      destination: data.origin,
-      departure_date: data.returnDate,
+    const result = await createDuffelOfferRequest({
+      slices,
+      passengers,
+      cabin_class: data.cabinClass,
     });
-  }
-
-  const result = await createDuffelOfferRequest({
-    slices,
-    passengers,
-    cabin_class: data.cabinClass,
-  });
-
-  let quoteId: string | null = null;
-
-  if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    const offers = (Array.isArray(result.data.offers) ? result.data.offers : []).filter(isDuffelOffer);
+    const user = await getCurrentUser();
     const supabase = createSupabaseAdminClient();
-
-    const { data: quote } = await supabase
+    const { data: quote, error: quoteError } = await supabase
       .from("duffel_quotes")
-      .insert({
-        search_payload: data,
-      })
+      .insert({ user_id: user?.id || null, search_payload: data })
       .select("id")
       .single();
+    if (quoteError || !quote) {
+      throw new Error(`Unable to persist Duffel quote: ${quoteError?.message || "unknown error"}`);
+    }
 
-    quoteId = quote?.id || null;
-
-    const offers = ((result.data.offers || []) as DuffelOffer[]).map(
-      (offer) => ({
-        quote_id: quoteId,
+    const persistedOffers = offers.map((offer) => {
+      const supplierAmount = Number(offer.total_amount);
+      if (!Number.isFinite(supplierAmount) || supplierAmount <= 0) {
+        throw new Error(`Duffel offer ${offer.id} has an invalid amount.`);
+      }
+      const itinerary = summarizeItinerary(offer);
+      return {
+        quote_id: quote.id,
         duffel_offer_id: offer.id,
-        airline: offer.owner?.name || "Unknown airline",
-        total_amount: Number(offer.total_amount || 0),
-        currency: offer.total_currency || "USD",
+        airline: itinerary.airline,
+        total_amount: supplierAmount,
+        currency: String(offer.total_currency || "").toUpperCase(),
         cabin_class: data.cabinClass,
         raw_offer: offer,
         expires_at: offer.expires_at || null,
-      })
-    );
+      };
+    });
 
-    if (offers.length) {
-      await supabase
+    if (persistedOffers.length) {
+      const { error: offersError } = await supabase
         .from("duffel_offers")
-        .insert(offers);
+        .upsert(persistedOffers, { onConflict: "duffel_offer_id" });
+      if (offersError) throw new Error(`Unable to persist Duffel offers: ${offersError.message}`);
     }
+
+    const customerOffers = offers.map((offer) => {
+      const price = calculateFlightPrice(Number(offer.total_amount));
+      return {
+        ...offer,
+        supplier_amount: price.supplierAmount.toFixed(2),
+        total_amount: price.customerAmount.toFixed(2),
+        markup_amount: price.markupAmount.toFixed(2),
+      };
+    });
+
+    return NextResponse.json({ quoteId: quote.id, live: result.live, offers: customerOffers });
+  } catch (error) {
+    console.error("Duffel flight search failed", {
+      message: error instanceof Error ? error.message : "Unknown search error",
+    });
+    return NextResponse.json({ message: "Unable to search flights right now." }, { status: 502 });
   }
-
-  const markupPercent = 3;
-
-  const markedOffers = (
-  (result.data.offers || []) as DuffelOffer[]
-).map((offer) => {
-  const originalPrice = Number(offer.total_amount || 0);
-
-  return {
-    ...offer,
-
-    // Keep the entire original Duffel offer
-    raw_offer: offer,
-
-    original_amount: originalPrice,
-
-    total_amount: (
-      originalPrice *
-      (1 + markupPercent / 100)
-    ).toFixed(2),
-
-    markup_percent: markupPercent,
-  };
-});
-
-  return NextResponse.json({
-    quoteId,
-    live: result.live,
-    offers: markedOffers,
-    raw: result.data,
-  });
 }

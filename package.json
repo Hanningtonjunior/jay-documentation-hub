@@ -6,8 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "typecheck": "tsc --noEmit",
+    "test": "node scripts/test-jay-mail-integration.mjs",
+    "test:duffel-search": "node --env-file=.env.local scripts/test-duffel-search.mjs",
+    "test:duffel-order": "node --env-file=.env.local scripts/test-duffel-order.mjs",
     "analyze": "cross-env ANALYZE=true next build"
   },
   "dependencies": {

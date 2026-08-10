@@ -19,7 +19,7 @@ async function getRows(table: string, userId: string) {
 export default async function PortalPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/portal/login");
-  const [flights, visas, consultations, hotels, advisorLeads, invoices, trips, visaApplications, insurance] = await Promise.all([
+  const [flights, visas, consultations, hotels, advisorLeads, invoices, trips, visaApplications, insurance, flightBookings] = await Promise.all([
     getRows("flight_requests", user.id),
     getRows("visa_requests", user.id),
     getRows("consultations", user.id),
@@ -28,7 +28,8 @@ export default async function PortalPage() {
     getRows("invoices", user.id),
     getRows("trips", user.id),
     getRows("visa_applications", user.id),
-    getRows("insurance_requests", user.id)
+    getRows("insurance_requests", user.id),
+    getRows("flight_bookings", user.id)
   ]);
 
   const requestGroups = [
@@ -50,6 +51,25 @@ export default async function PortalPage() {
         <p className="mt-2 text-slate-600">Track requests, invoices and secure documents.</p>
         <Button asChild className="mt-5"><Link href="/start-my-trip">Start My Trip</Link></Button>
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>Flight Bookings</CardTitle>
+              <Button asChild size="sm" variant="outline"><Link href="/portal/bookings">View all</Link></Button>
+            </CardHeader>
+            <CardContent>
+              {flightBookings.length ? flightBookings.map((booking: Record<string, unknown>) => (
+                <Link key={String(booking.id)} href={`/portal/bookings/${String(booking.id)}`} className="block border-b py-3 last:border-b-0 hover:text-primary">
+                  <p className="font-medium text-accent">
+                    {[booking.origin, booking.destination].filter(Boolean).map(String).join(" → ") || String(booking.airline || "Flight booking")}
+                  </p>
+                  <p className="text-sm text-slate-600">
+                    {String(booking.status || "Pending").replaceAll("_", " ")}
+                    {booking.booking_reference ? ` · ${String(booking.booking_reference)}` : ""}
+                  </p>
+                </Link>
+              )) : <p className="text-sm text-slate-600">No flight bookings yet.</p>}
+            </CardContent>
+          </Card>
           {requestGroups.map(([title, rows]) => (
             <Card key={String(title)}>
               <CardHeader>

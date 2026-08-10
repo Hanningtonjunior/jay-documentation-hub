@@ -425,14 +425,15 @@ assert.deepEqual(directProviderCalls, []);
 const paymentEventCallSites = productionSources
   .filter(({ source }) => source.includes('event: "payment.received"'))
   .map(({ file }) => path.relative(root, file).replaceAll("\\", "/"));
-assert.deepEqual(paymentEventCallSites.sort(), ["app/api/stripe/webhook/route.ts"]);
+assert.deepEqual(paymentEventCallSites.sort(), ["lib/stripe-webhooks.ts"]);
 
-const stripeWebhook = read("app/api/stripe/webhook/route.ts");
-assert.ok(stripeWebhook.indexOf("constructEvent") < stripeWebhook.indexOf('event: "payment.received"'));
-assert.match(stripeWebhook, /if \(paymentRecorded && recipient\)/);
-assert.match(stripeWebhook, /if \(existing\) \{\s*paymentRecorded = true;/);
-assert.match(stripeWebhook, /jayMailIdempotency\.paymentReceived\(providerReference\)/);
-assert.equal(read("app/api/payments/webhook/route.ts").includes("sendJayMailEvent"), false);
+const stripeWebhook = read("lib/stripe-webhooks.ts");
+assert.match(stripeWebhook, /constructEvent/);
+assert.match(stripeWebhook, /session\.payment_status === "paid"/);
+assert.match(stripeWebhook, /record_flight_payment/);
+assert.match(stripeWebhook, /jayMailIdempotency\.paymentReceived/);
+assert.match(read("app/api/stripe/webhook/route.ts"), /handleStripeWebhook\(request\)/);
+assert.match(read("app/api/payments/webhook/route.ts"), /handleStripeWebhook\(request\)/);
 
 const durableRouteChecks = [
   ["app/api/consultation/route.ts", '.from("consultations")'],
@@ -441,7 +442,6 @@ const durableRouteChecks = [
   ["app/api/hotels/route.ts", '.from("hotel_requests")'],
   ["app/api/travel-advisor/route.ts", '.from("advisor_leads")'],
   ["app/api/portal/documents/route.ts", '.from("documents")'],
-  ["app/api/flights/orders/route.ts", '.from("flight_bookings")'],
   ["app/api/visa/applications/route.ts", '.from("visa_applications")'],
   ["app/api/contact/route.ts", '.from("contact_messages")'],
   ["app/api/payments/checkout/route.ts", '.from("invoices")'],
@@ -459,6 +459,16 @@ for (const [route, durableOperation] of durableRouteChecks) {
   );
 }
 
+const flightBookingSource = read("lib/flight-bookings.ts");
+const flightFulfillmentSource = flightBookingSource.slice(
+  flightBookingSource.indexOf("export async function fulfillFlightBooking"),
+);
+assert.ok(
+  flightFulfillmentSource.indexOf('"complete_flight_booking"') <
+    flightFulfillmentSource.indexOf("await sendBookingConfirmation("),
+  "flight fulfillment must commit the booking transaction before confirmation mail",
+);
+
 for (const route of [
   "app/api/flight-request/route.ts",
   "app/api/visa-request/route.ts",
@@ -474,8 +484,8 @@ assert.match(
   /jayMailIdempotency\.documentUploaded\(data\.id\)/,
 );
 assert.match(
-  read("app/api/flights/orders/route.ts"),
-  /jayMailIdempotency\.flightBooked\(result\.data\.id\)/,
+  read("lib/flight-bookings.ts"),
+  /jayMailIdempotency\.flightBooked\(persisted\.id\)/,
 );
 assert.match(
   read("app/api/visa/applications/route.ts"),
@@ -489,8 +499,8 @@ const compatibleResponses = new Map([
   ["app/api/hotels/route.ts", "Hotel inquiry received."],
   ["app/api/travel-advisor/route.ts", "Advisor inquiry received."],
   ["app/api/portal/documents/route.ts", "NextResponse.json({ id: data.id })"],
-  ["app/api/stripe/webhook/route.ts", "NextResponse.json({ received: true })"],
-  ["app/api/flights/orders/route.ts", "order: result.data"],
+  ["lib/stripe-webhooks.ts", "NextResponse.json({ received: true })"],
+  ["app/api/flights/orders/route.ts", "booking: publicBooking(result.booking)"],
   ["app/api/visa/applications/route.ts", "NextResponse.json({ data: application })"],
 ]);
 for (const [route, responseFragment] of compatibleResponses) {

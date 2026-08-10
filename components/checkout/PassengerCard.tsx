@@ -11,7 +11,7 @@ import type { FlightOffer } from "@/components/flights/FlightCard";
 // ──────────────────────────────────────────────
 const passengerTypeValues = ["Adult", "Child", "Infant"] as const;
 const titleValues = ["Mr", "Mrs", "Ms", "Dr"] as const;
-const genderValues = ["Male", "Female", "Other"] as const;
+const genderValues = ["Male", "Female"] as const;
 const mealValues = ["Standard", "Vegetarian", "Vegan", "Halal", "Kosher", "Gluten Free"] as const;
 
 const passengerSchema = z.object({
@@ -24,18 +24,18 @@ const passengerSchema = z.object({
   firstName: z
     .string()
     .min(1, "First name is required")
-    .max(60, "First name must be 60 characters or less")
+    .max(20, "First name must be 20 characters or less")
     .regex(/^[a-zA-Z\u00C0-\u024F\s'-]+$/, "First name contains invalid characters"),
   middleName: z
     .string()
-    .max(60, "Middle name must be 60 characters or less")
+    .max(20, "Middle name must be 20 characters or less")
     .regex(/^[a-zA-Z\u00C0-\u024F\s'-]*$/, "Middle name contains invalid characters")
     .optional()
     .or(z.literal("")),
   lastName: z
     .string()
     .min(1, "Last name is required")
-    .max(60, "Last name must be 60 characters or less")
+    .max(20, "Last name must be 20 characters or less")
     .regex(/^[a-zA-Z\u00C0-\u024F\s'-]+$/, "Last name contains invalid characters"),
   gender: z.enum(genderValues, {
     message: "Gender is required",
@@ -568,6 +568,12 @@ useEffect(() => {
   const passengers = JSON.parse(
     sessionStorage.getItem("bookingPassengers") || "[]"
   );
+
+  const expectedPassengerCount = offer?.passengers?.length || 0;
+  if (expectedPassengerCount && passengers.length >= expectedPassengerCount) {
+    alert("All passengers for this offer have already been added.");
+    return;
+  }
 
   passengers.push(data);
 

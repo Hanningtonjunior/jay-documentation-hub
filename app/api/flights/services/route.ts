@@ -1,63 +1,38 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { getDuffelOffer } from "@/lib/duffel";
+import { rateLimit } from "@/lib/rate-limit";
+import { hasValidOrigin } from "@/lib/security";
+import { createSupabaseAdminClient } from "@/lib/supabase";
 
-const DUFFEL_API_URL = "https://api.duffel.com";
+export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+const schema = z.object({ offerId: z.string().regex(/^off_[A-Za-z0-9]+$/) });
+
+export async function POST(request: NextRequest) {
   try {
-    const { offerId } = await req.json();
+    if (!hasValidOrigin(request)) return NextResponse.json({ message: "Invalid request origin." }, { status: 403 });
+    const parsed = schema.safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ message: "A valid offer ID is required." }, { status: 400 });
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+    if (!rateLimit(`duffel-services:${ip}`).ok) return NextResponse.json({ message: "Too many requests." }, { status: 429 });
 
-    if (!offerId) {
-      return NextResponse.json(
-        { message: "offerId is required." },
-        { status: 400 }
-      );
-    }
+    const supabase = createSupabaseAdminClient();
+    const { data: stored } = await supabase
+      .from("duffel_offers")
+      .select("id")
+      .eq("duffel_offer_id", parsed.data.offerId)
+      .maybeSingle();
+    if (!stored) return NextResponse.json({ message: "Offer not found." }, { status: 404 });
 
-    const token = process.env.DUFFEL_ACCESS_TOKEN;
-
-    if (!token) {
-      return NextResponse.json(
-        {
-          message:
-            "Missing DUFFEL_ACCESS_TOKEN environment variable.",
-        },
-        { status: 500 }
-      );
-    }
-
-    const response = await fetch(
-      `${DUFFEL_API_URL}/air/offers/${offerId}`,
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/json",
-          "Duffel-Version": "v2",
-        },
-        cache: "no-store",
-      }
-    );
-
-    const payload = await response.json();
-
-    if (!response.ok) {
-      return NextResponse.json(payload, {
-        status: response.status,
-      });
-    }
-
-    return NextResponse.json({
-      offer: payload.data,
-      services: payload.data?.available_services ?? [],
-    });
+    const offer = await getDuffelOffer(parsed.data.offerId, true);
+    const services = Array.isArray(offer.available_services) ? offer.available_services : [];
+    return NextResponse.json({ services });
   } catch (error) {
-    console.error("Duffel services error:", error);
-
+    console.error("Duffel services request failed", { message: error instanceof Error ? error.message : "Unknown error" });
     return NextResponse.json(
-      {
-        message: "Failed to load airline services.",
-      },
-      { status: 500 }
+      { message: "Airline services are currently unavailable.", services: [] },
+      { status: 200 },
     );
   }
 }

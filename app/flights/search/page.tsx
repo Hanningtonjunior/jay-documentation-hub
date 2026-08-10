@@ -57,18 +57,7 @@ export default function FlightSearchPage() {
 
     setLoading(true);
 
-   console.log({
-  origin,
-  destination,
-});
     try {
-      console.log("Origin object:", origin);
-console.log("Destination object:", destination);
-
-console.log("Payload:", {
-  origin: origin?.iata,
-  destination: destination?.iata,
-});
       const response = await fetch("/api/flights/offers", {
         method: "POST",
         headers: {
@@ -86,11 +75,7 @@ console.log("Payload:", {
         }),
       });
 
-      const text = await response.text();
-
-console.log(text);
-
-const parsedResponse: unknown = text ? JSON.parse(text) : {};
+      const parsedResponse: unknown = await response.json().catch(() => ({}));
 const json = isRecord(parsedResponse) ? parsedResponse : {};
 
       if (!response.ok) {
@@ -98,15 +83,11 @@ const json = isRecord(parsedResponse) ? parsedResponse : {};
         return;
       }
 
-      const offers = (
+      const nextOffers = (
         Array.isArray(json.offers) ? json.offers.filter(isFlightOffer) : []
-      ).map((offer) => ({
-  ...offer,
-  raw_offer: offer,
-  raw: json.raw,
-}));
+      );
 
-setOffers(offers);
+      setOffers(nextOffers);
     } catch (error) {
       console.error(error);
       alert("Unable to search flights.");
@@ -116,15 +97,15 @@ setOffers(offers);
   }
 
   function bookFlight(offer: FlightOffer) {
-  sessionStorage.setItem("selectedOfferId", offer.id);
-
-  sessionStorage.setItem(
-    "selectedOffer",
-    JSON.stringify(offer.raw_offer ?? offer)
-  );
-
-  router.push("/checkout");
-}
+    sessionStorage.setItem("selectedOfferId", offer.id);
+    // The API returns the complete Duffel offer, including the exact passenger
+    // IDs. Supplier pricing remains separately persisted on the server.
+    sessionStorage.setItem("selectedOffer", JSON.stringify(offer));
+    sessionStorage.removeItem("bookingPassengers");
+    sessionStorage.removeItem("bookingExtras");
+    sessionStorage.setItem("checkoutAttemptId", crypto.randomUUID());
+    router.push("/checkout");
+  }
   return (
     <section className="bg-slate-50 py-16">
       <div className="mx-auto max-w-7xl px-5">

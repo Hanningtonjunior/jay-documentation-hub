@@ -46,8 +46,21 @@ export async function middleware(request: NextRequest) {
 
   if (!user) {
     const url = request.nextUrl.clone();
-    url.pathname = "/admin/login";
+    url.pathname = request.nextUrl.pathname.startsWith("/portal") ? "/portal/login" : "/admin/login";
     return NextResponse.redirect(url);
+  }
+
+  if (request.nextUrl.pathname.startsWith("/admin")) {
+    const { data: profile } = await supabase
+      .from("profiles")
+      .select("role")
+      .eq("id", user.id)
+      .maybeSingle();
+    if (!profile?.role || !["admin", "owner"].includes(profile.role)) {
+      const url = request.nextUrl.clone();
+      url.pathname = "/portal";
+      return NextResponse.redirect(url);
+    }
   }
 
   return response;

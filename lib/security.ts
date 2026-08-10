@@ -3,8 +3,9 @@ import { NextRequest } from "next/server";
 export function hasValidOrigin(request: NextRequest) {
   const origin = request.headers.get("origin");
 
-  // Allow requests without an Origin header (server-to-server, curl, etc.)
-  if (!origin) return true;
+  // Browser mutation endpoints require an Origin. Provider webhooks are routed
+  // separately and authenticate with their signed payload instead.
+  if (!origin) return false;
 
   // Production URL
   const allowedOrigins = [

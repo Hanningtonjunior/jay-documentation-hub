@@ -3,16 +3,6 @@
 import { motion, useReducedMotion } from "framer-motion";
 import { useMemo } from "react";
 
-interface Particle {
-  id: number;
-  left: number;
-  top: number;
-  size: number;
-  duration: number;
-  delay: number;
-  opacity: number;
-}
-
 function seeded(n: number) {
   const x = Math.sin(n * 12.9898) * 43758.5453;
   return x - Math.floor(x);

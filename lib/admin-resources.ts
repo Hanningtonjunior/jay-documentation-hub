@@ -20,12 +20,35 @@ export type AdminResource = {
   description: string;
   searchable: string[];
   status?: boolean;
+  statusOptions?: string[];
+  readOnly?: boolean;
+  detailPath?: string;
   fields: AdminField[];
 };
 
 export const leadStatuses = ["New", "Contacted", "Qualified", "Converted", "Closed"];
 
 export const adminResources: Record<string, AdminResource> = {
+  "flight-bookings": {
+    table: "flight_bookings",
+    title: "Flight Bookings",
+    description: "Reconcile paid bookings, Duffel orders, ticketing, confirmation delivery, cancellations and refunds.",
+    searchable: ["customer_email", "booking_reference", "duffel_order_id", "stripe_session_id", "airline", "origin", "destination"],
+    status: true,
+    statusOptions: ["payment_pending", "payment_received_booking_pending", "booking_processing", "booked", "ticketed", "cancelled", "refunded"],
+    readOnly: true,
+    detailPath: "/admin/flight-bookings",
+    fields: [
+      { key: "airline", label: "Airline" },
+      { key: "origin", label: "Origin" },
+      { key: "destination", label: "Destination" },
+      { key: "booking_reference", label: "Booking Reference" },
+      { key: "status", label: "Status" },
+      { key: "customer_amount", label: "Customer Amount", type: "number" },
+      { key: "supplier_amount", label: "Supplier Amount", type: "number" },
+      { key: "markup_amount", label: "Markup", type: "number" },
+    ],
+  },
   documents: {
     table: "documents",
     title: "Document Vault Review",

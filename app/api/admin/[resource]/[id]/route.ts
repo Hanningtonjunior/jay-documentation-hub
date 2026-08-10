@@ -8,9 +8,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase";
 
 type Params = { params: Promise<{ resource: string; id: string }> };
 
-function normalizePayload(payload: Record<string, unknown>) {
+function normalizePayload(payload: Record<string, unknown>, allowedFields: string[]) {
   return Object.fromEntries(
-    Object.entries(payload).map(([key, value]) => {
+    Object.entries(payload).filter(([key]) => allowedFields.includes(key)).map(([key, value]) => {
       if (key === "tags" && typeof value === "string") {
         return [key, value.split(",").map((tag) => tag.trim()).filter(Boolean)];
       }
@@ -26,8 +26,13 @@ export async function PATCH(request: NextRequest, { params }: Params) {
   const { resource, id } = await params;
   const config = adminResources[resource];
   if (!config) return NextResponse.json({ message: "Unknown resource." }, { status: 404 });
+  if (config.readOnly) return NextResponse.json({ message: "This resource is read-only." }, { status: 405 });
 
-  const payload = normalizePayload(await request.json());
+  const body: unknown = await request.json();
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ message: "Invalid payload." }, { status: 400 });
+  }
+  const payload = normalizePayload(body as Record<string, unknown>, config.fields.map((field) => field.key));
   const supabase = createSupabaseAdminClient();
   const { data: previous } = await supabase.from(config.table).select("*").eq("id", id).maybeSingle();
   const { data, error } = await supabase.from(config.table).update(payload).eq("id", id).select("*").single();
@@ -52,6 +57,7 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   const { resource, id } = await params;
   const config = adminResources[resource];
   if (!config) return NextResponse.json({ message: "Unknown resource." }, { status: 404 });
+  if (config.readOnly) return NextResponse.json({ message: "This resource cannot be deleted." }, { status: 405 });
 
   const supabase = createSupabaseAdminClient();
   const { error } = await supabase.from(config.table).delete().eq("id", id);

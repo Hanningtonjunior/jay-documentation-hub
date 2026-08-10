@@ -3,7 +3,6 @@ import { faqJsonLd } from "@/lib/seo";
 import { faqs } from "@/lib/data";
 
 import { Hero } from "@/components/hero";
-import { SearchTabs } from "@/components/sections/SearchTabs";
 import { PremiumServices } from "@/components/sections/PremiumServices";
 import { PopularDestinations } from "@/components/sections/PopularDestinations";
 import { WhyChooseUs } from "@/components/sections/WhyChooseUs";

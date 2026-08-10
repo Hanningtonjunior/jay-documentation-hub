@@ -6,7 +6,7 @@ create type publish_status as enum ('draft', 'published');
 create table profiles (
   id uuid primary key references auth.users(id) on delete cascade,
   full_name text,
-  role text not null default 'admin',
+  role text not null default 'customer',
   created_at timestamptz not null default now()
 );
 

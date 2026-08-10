@@ -1,64 +1,43 @@
 import { NextRequest, NextResponse } from "next/server";
+import { z } from "zod";
+import { DuffelApiError, getDuffelSeatMaps } from "@/lib/duffel";
+import { rateLimit } from "@/lib/rate-limit";
+import { hasValidOrigin } from "@/lib/security";
+import { createSupabaseAdminClient } from "@/lib/supabase";
 
-const DUFFEL_API_URL = "https://api.duffel.com";
+export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest) {
+const schema = z.object({ offerId: z.string().regex(/^off_[A-Za-z0-9]+$/) });
+
+export async function POST(request: NextRequest) {
   try {
-    const { offerId } = await req.json();
+    if (!hasValidOrigin(request)) return NextResponse.json({ message: "Invalid request origin." }, { status: 403 });
+    const parsed = schema.safeParse(await request.json());
+    if (!parsed.success) return NextResponse.json({ message: "A valid offer ID is required." }, { status: 400 });
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
+    if (!rateLimit(`duffel-seat-maps:${ip}`).ok) return NextResponse.json({ message: "Too many requests." }, { status: 429 });
 
-    if (!offerId) {
-      return NextResponse.json(
-        { message: "offerId is required." },
-        { status: 400 }
-      );
-    }
+    const supabase = createSupabaseAdminClient();
+    const { data: stored } = await supabase
+      .from("duffel_offers")
+      .select("id")
+      .eq("duffel_offer_id", parsed.data.offerId)
+      .maybeSingle();
+    if (!stored) return NextResponse.json({ message: "Offer not found." }, { status: 404 });
 
-    const token = process.env.DUFFEL_ACCESS_TOKEN;
-
-    if (!token) {
-      return NextResponse.json(
-        {
-          message: "Missing DUFFEL_ACCESS_TOKEN environment variable.",
-        },
-        { status: 500 }
-      );
-    }
-
-    const response = await fetch(
-      `${DUFFEL_API_URL}/air/seat_maps?offer_id=${encodeURIComponent(
-        offerId
-      )}`,
-      {
-        method: "GET",
-        headers: {
-          Authorization: `Bearer ${token}`,
-          Accept: "application/json",
-          "Duffel-Version": "v2",
-        },
-        cache: "no-store",
-      }
-    );
-
-    const payload = await response.json();
-
-    if (!response.ok) {
-      return NextResponse.json(payload, {
-        status: response.status,
-      });
-    }
-
-    return NextResponse.json({
-      seatMaps: payload.data ?? [],
-      meta: payload.meta ?? {},
-    });
+    const seatMaps = await getDuffelSeatMaps(parsed.data.offerId);
+    return NextResponse.json({ seatMaps, unavailable: seatMaps.length === 0 });
   } catch (error) {
-    console.error("Duffel seat maps error:", error);
-
+    const optionalUnavailable =
+      error instanceof DuffelApiError &&
+      (error.status === 422 || error.status === 502 || error.code === "seat_map_unavailable" || error.code === "airline_internal");
+    if (optionalUnavailable) {
+      return NextResponse.json({ seatMaps: [], unavailable: true, message: "Seat selection is unavailable for this itinerary." });
+    }
+    console.error("Duffel seat-map request failed", { message: error instanceof Error ? error.message : "Unknown error" });
     return NextResponse.json(
-      {
-        message: "Failed to load seat maps.",
-      },
-      { status: 500 }
+      { message: "Seat selection is unavailable for this itinerary.", seatMaps: [], unavailable: true },
+      { status: 200 },
     );
   }
 }

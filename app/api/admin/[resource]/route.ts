@@ -8,9 +8,9 @@ import { createSupabaseAdminClient } from "@/lib/supabase";
 
 type Params = { params: Promise<{ resource: string }> };
 
-function normalizePayload(payload: Record<string, unknown>) {
+function normalizePayload(payload: Record<string, unknown>, allowedFields: string[]) {
   return Object.fromEntries(
-    Object.entries(payload).map(([key, value]) => {
+    Object.entries(payload).filter(([key]) => allowedFields.includes(key)).map(([key, value]) => {
       if (key === "tags" && typeof value === "string") {
         return [key, value.split(",").map((tag) => tag.trim()).filter(Boolean)];
       }
@@ -28,9 +28,9 @@ export async function GET(request: NextRequest, { params }: Params) {
 
   const supabase = createSupabaseAdminClient();
   const url = request.nextUrl;
-  const page = Number(url.searchParams.get("page") || 1);
-  const pageSize = Math.min(Number(url.searchParams.get("pageSize") || 10), 100);
-  const search = url.searchParams.get("search")?.trim();
+  const page = Math.max(1, Number(url.searchParams.get("page") || 1) || 1);
+  const pageSize = Math.max(1, Math.min(Number(url.searchParams.get("pageSize") || 10) || 10, 100));
+  const search = url.searchParams.get("search")?.trim().replace(/[,%_()]/g, " ").slice(0, 100);
   const status = url.searchParams.get("status");
   const exportCsv = url.searchParams.get("export") === "csv";
 
@@ -69,8 +69,13 @@ export async function POST(request: NextRequest, { params }: Params) {
   const { resource } = await params;
   const config = adminResources[resource];
   if (!config) return NextResponse.json({ message: "Unknown resource." }, { status: 404 });
+  if (config.readOnly) return NextResponse.json({ message: "This resource is read-only." }, { status: 405 });
 
-  const payload = normalizePayload(await request.json());
+  const body: unknown = await request.json();
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    return NextResponse.json({ message: "Invalid payload." }, { status: 400 });
+  }
+  const payload = normalizePayload(body as Record<string, unknown>, config.fields.map((field) => field.key));
   const supabase = createSupabaseAdminClient();
   const { data, error } = await supabase.from(config.table).insert(payload).select("*").single();
   if (error) return NextResponse.json({ message: error.message }, { status: 500 });
