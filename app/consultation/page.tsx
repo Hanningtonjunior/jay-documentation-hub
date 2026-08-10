@@ -23,7 +23,7 @@ export default function ConsultationPage() {
         description="Pay securely through Stripe once configured. The consultation fee is configurable from environment settings and the admin pricing table."
       />
       <div className="mx-auto mt-10 max-w-3xl">
-        <LeadForm schema={consultationSchema} endpoint="/api/consultation" defaults={defaults} submitLabel="Continue to Payment">
+        <LeadForm schema={consultationSchema} endpoint="/api/consultation" defaults={defaults} submitLabel="Submit Consultation Request">
           {(form) => (
             <div className="grid gap-5 md:grid-cols-2">
               <Field label="Full Name" {...form.register("name")} error={form.formState.errors.name} />

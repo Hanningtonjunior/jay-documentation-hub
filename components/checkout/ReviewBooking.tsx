@@ -1,17 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCircle2, Plane, User, ShoppingBag, Shield } from "lucide-react";
+import { CheckCircle2, Plane, User, Shield } from "lucide-react";
 import type { FlightOffer } from "@/components/flights/FlightCard";
-
-const EXTRA_NAMES: Record<string, string> = {
-  bag: "Extra Checked Bag",
-  seat: "Premium Seat",
-  insurance: "Travel Insurance",
-  transfer: "Airport Transfer",
-  lounge: "Lounge Access",
-  flex: "Flexible Ticket",
-};
 
 export default function ReviewBooking() {
   const [offer, setOffer] = useState<FlightOffer | null>(null);
@@ -21,17 +12,14 @@ export default function ReviewBooking() {
     passportNumber?: string;
     email?: string;
   }>>([]);
-  const [extras, setExtras] = useState<string[]>([]);
 
   useEffect(() => {
     function load() {
       const selected = sessionStorage.getItem("selectedOffer");
       const savedPassengers = sessionStorage.getItem("bookingPassengers");
-      const savedExtras = sessionStorage.getItem("bookingExtras");
 
       if (selected) setOffer(JSON.parse(selected) as FlightOffer);
       if (savedPassengers) setPassengers(JSON.parse(savedPassengers));
-      if (savedExtras) setExtras(JSON.parse(savedExtras));
     }
 
     load();
@@ -232,31 +220,6 @@ export default function ReviewBooking() {
 
       </div>
 
-      {/* Extras */}
-
-      <div className="mt-5 rounded-xl border p-5">
-
-        <div className="mb-3 flex items-center gap-2">
-          <ShoppingBag size={18} />
-          <h3 className="font-semibold">
-            Extras
-          </h3>
-        </div>
-
-        {extras.length === 0 ? (
-          <p className="text-sm text-slate-500">
-            No extras selected.
-          </p>
-        ) : (
-          extras.map((extra) => (
-            <p key={extra}>
-              • {EXTRA_NAMES[extra]}
-            </p>
-          ))
-        )}
-
-      </div>
-
       {/* Fare */}
 
       <div className="mt-5 rounded-xl border p-5">
@@ -270,7 +233,7 @@ export default function ReviewBooking() {
 
         <div className="flex items-center gap-2 text-green-600">
           <CheckCircle2 size={18} />
-          Fare confirmed
+          Fare will be revalidated before payment
         </div>
 
       </div>

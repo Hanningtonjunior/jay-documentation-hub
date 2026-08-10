@@ -15,6 +15,7 @@ export default function AdminLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   async function login(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -28,20 +29,21 @@ export default function AdminLoginPage() {
       return;
     }
 
-    const supabase = createSupabaseBrowserClient();
-
-    const { error } = await supabase.auth.signInWithPassword({
-      email,
-      password,
-    });
-
-    if (error) {
-      setMessage(error.message);
-      return;
+    setLoading(true);
+    try {
+      const supabase = createSupabaseBrowserClient();
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        setMessage(error.message);
+        return;
+      }
+      router.push("/admin");
+      router.refresh();
+    } catch {
+      setMessage("Unable to sign in right now. Check your connection and try again.");
+    } finally {
+      setLoading(false);
     }
-
-    router.push("/admin");
-    router.refresh();
   }
 
   return (
@@ -75,8 +77,8 @@ export default function AdminLoginPage() {
               />
             </div>
 
-            <Button type="submit">
-              Sign In
+            <Button type="submit" disabled={loading}>
+              {loading ? "Signing in..." : "Sign In"}
             </Button>
 
             <div className="text-center">
@@ -89,7 +91,7 @@ export default function AdminLoginPage() {
             </div>
 
             {message ? (
-              <p className="text-sm text-red-600">
+              <p role="alert" className="text-sm text-red-600">
                 {message}
               </p>
             ) : null}

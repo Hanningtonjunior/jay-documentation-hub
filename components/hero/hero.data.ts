@@ -5,12 +5,9 @@ import {
   Users,
   Globe2,
   Headset,
-  Star,
   Building2,
-  ShieldCheck,
   CalendarDays,
   Sparkles,
-  Briefcase,
   Package,
   PhoneCall,
 } from "lucide-react";
@@ -33,9 +30,9 @@ export const HERO_CONTENT: Record<HeroVariant, HeroContentConfig> = {
     description:
       "Flights, hotels, visa assistance, travel documentation and expert advisors all in one trusted platform.",
     ctas: [
-      { label: "Book Consultation", href: "#consultation", intent: "primary", icon: PhoneCall },
-      { label: "Search Flights", href: "#search", intent: "secondary", icon: Plane },
-      { label: "Explore Destinations", href: "#destinations", intent: "ghost", icon: Globe2 },
+      { label: "Book Consultation", href: "/consultation", intent: "primary", icon: PhoneCall },
+      { label: "Search Flights", href: "/flights/search", intent: "secondary", icon: Plane },
+      { label: "Explore Destinations", href: "/#destinations", intent: "ghost", icon: Globe2 },
     ],
   },
   flights: {
@@ -43,11 +40,11 @@ export const HERO_CONTENT: Record<HeroVariant, HeroContentConfig> = {
     headline: "Fly Smarter, Everywhere",
     secondaryLines: ["Economy.", "Business.", "First Class.", "Private."],
     description:
-      "Compare fares across 600+ airlines and book seamless journeys with real human support every step of the way.",
+      "Search current airline offers, review fare terms and complete a secure testable booking flow with support when needed.",
     ctas: [
-      { label: "Search Flights", href: "#search", intent: "primary", icon: Plane },
-      { label: "Book Consultation", href: "#consultation", intent: "secondary", icon: PhoneCall },
-      { label: "Explore Destinations", href: "#destinations", intent: "ghost", icon: Globe2 },
+      { label: "Search Flights", href: "/flights/search", intent: "primary", icon: Plane },
+      { label: "Book Consultation", href: "/consultation", intent: "secondary", icon: PhoneCall },
+      { label: "Explore Destinations", href: "/#destinations", intent: "ghost", icon: Globe2 },
     ],
   },
   hotels: {
@@ -57,9 +54,9 @@ export const HERO_CONTENT: Record<HeroVariant, HeroContentConfig> = {
     description:
       "Unlock 2M+ handpicked properties with exclusive member rates, instant confirmation and concierge care.",
     ctas: [
-      { label: "Find Hotels", href: "#search", intent: "primary", icon: Hotel },
-      { label: "Book Consultation", href: "#consultation", intent: "secondary", icon: PhoneCall },
-      { label: "Explore Destinations", href: "#destinations", intent: "ghost", icon: Globe2 },
+      { label: "Find Hotels", href: "/hotels", intent: "primary", icon: Hotel },
+      { label: "Book Consultation", href: "/consultation", intent: "secondary", icon: PhoneCall },
+      { label: "Explore Destinations", href: "/#destinations", intent: "ghost", icon: Globe2 },
     ],
   },
   visa: {
@@ -69,9 +66,9 @@ export const HERO_CONTENT: Record<HeroVariant, HeroContentConfig> = {
     description:
       "Expert visa assistance and travel documentation for 190+ countries with a 98% approval success rate.",
     ctas: [
-      { label: "Start Application", href: "#search", intent: "primary", icon: FileCheck2 },
-      { label: "Book Consultation", href: "#consultation", intent: "secondary", icon: PhoneCall },
-      { label: "Explore Destinations", href: "#destinations", intent: "ghost", icon: Globe2 },
+      { label: "Start Application", href: "/start-my-trip", intent: "primary", icon: FileCheck2 },
+      { label: "Book Consultation", href: "/consultation", intent: "secondary", icon: PhoneCall },
+      { label: "Visa Assistance", href: "/visa-assistance", intent: "ghost", icon: Globe2 },
     ],
   },
   advisor: {
@@ -81,9 +78,9 @@ export const HERO_CONTENT: Record<HeroVariant, HeroContentConfig> = {
     description:
       "Work one-on-one with seasoned advisors who design itineraries around your taste, budget and ambitions.",
     ctas: [
-      { label: "Book Consultation", href: "#consultation", intent: "primary", icon: PhoneCall },
-      { label: "Meet Advisors", href: "#advisors", intent: "secondary", icon: Users },
-      { label: "Explore Destinations", href: "#destinations", intent: "ghost", icon: Globe2 },
+      { label: "Book Consultation", href: "/consultation", intent: "primary", icon: PhoneCall },
+      { label: "Meet Advisors", href: "/travel-advisor", intent: "secondary", icon: Users },
+      { label: "Explore Destinations", href: "/#destinations", intent: "ghost", icon: Globe2 },
     ],
   },
   contact: {
@@ -91,42 +88,24 @@ export const HERO_CONTENT: Record<HeroVariant, HeroContentConfig> = {
     headline: "Let's Plan Together",
     secondaryLines: ["Call.", "Chat.", "Email.", "Visit."],
     description:
-      "Reach our travel specialists any time, any day. Real people, real answers, 24/7 support worldwide.",
+      "Send your request to the travel team for itinerary, document and booking support.",
     ctas: [
-      { label: "Book Consultation", href: "#consultation", intent: "primary", icon: PhoneCall },
-      { label: "Start Live Chat", href: "#chat", intent: "secondary", icon: Headset },
-      { label: "Explore Destinations", href: "#destinations", intent: "ghost", icon: Globe2 },
+      { label: "Book Consultation", href: "/consultation", intent: "primary", icon: PhoneCall },
+      { label: "Contact Support", href: "/contact", intent: "secondary", icon: Headset },
+      { label: "Explore Destinations", href: "/#destinations", intent: "ghost", icon: Globe2 },
     ],
   },
 };
 
-export const TRUST_BADGES: TrustBadge[] = [
-  {
-    id: "rating",
-    value: 4.9,
-    decimals: 1,
-    prefix: "★★★★★",
-    label: "Rating",
-    icon: Star,
-  },
-  { id: "airlines", value: 600, suffix: "+", label: "Airlines", icon: Plane },
-  { id: "hotels", value: 2, suffix: "M+", label: "Hotels", icon: Hotel },
-  { id: "success", value: 98, suffix: "%", label: "Success Rate", icon: ShieldCheck },
-  { id: "support", value: 24, suffix: "/7", label: "Support", animate: false, icon: Headset },
-];
+export const TRUST_BADGES: TrustBadge[] = [];
 
-export const HERO_STATS: HeroStat[] = [
-  { id: "countries", value: 190, suffix: "+", label: "Countries Served", icon: Globe2 },
-  { id: "travellers", value: 2, suffix: "M+", label: "Happy Travellers", icon: Users },
-  { id: "success", value: 98, suffix: "%", label: "Success Rate", icon: ShieldCheck },
-  { id: "experience", value: 15, suffix: "+", label: "Years Experience", icon: Briefcase },
-];
+export const HERO_STATS: HeroStat[] = [];
 
 export const FLOATING_CARDS: FloatingCard[] = [
   {
     id: "flights",
     title: "Flights",
-    subtitle: "600 Airlines",
+    subtitle: "Live offer search",
     icon: Plane,
     position: "left-[-1.5rem] top-[14%]",
     delay: 0,
@@ -135,7 +114,7 @@ export const FLOATING_CARDS: FloatingCard[] = [
   {
     id: "hotels",
     title: "Hotels",
-    subtitle: "2M Properties",
+    subtitle: "Request support",
     icon: Building2,
     position: "right-[-1rem] top-[8%]",
     delay: 0.8,
@@ -144,7 +123,7 @@ export const FLOATING_CARDS: FloatingCard[] = [
   {
     id: "visa",
     title: "Visa",
-    subtitle: "190 Countries",
+    subtitle: "Document guidance",
     icon: FileCheck2,
     position: "left-[2%] bottom-[12%]",
     delay: 1.4,
@@ -153,7 +132,7 @@ export const FLOATING_CARDS: FloatingCard[] = [
   {
     id: "advisor",
     title: "Travel Advisor",
-    subtitle: "Available 24/7",
+    subtitle: "Trip planning",
     icon: Headset,
     position: "right-[1%] bottom-[18%]",
     delay: 2,
@@ -165,7 +144,7 @@ export const SEARCH_TABS: SearchTab[] = [
   { id: "flights", label: "Flights", icon: Plane },
   { id: "hotels", label: "Hotels", icon: Hotel },
   { id: "visa", label: "Visa", icon: FileCheck2 },
-  { id: "packages", label: "Packages", icon: Package },
+  { id: "packages", label: "Services", icon: Package },
 ];
 
 /** Flight network rendered by HeroFlightPath. Coordinates are in a 100x60 viewbox. */

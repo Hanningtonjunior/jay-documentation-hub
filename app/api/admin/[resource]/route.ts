@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminResources } from "@/lib/admin-resources";
+import { adminResources, leadStatuses } from "@/lib/admin-resources";
 import { requireAdmin } from "@/lib/auth";
 import { toCsv } from "@/lib/csv";
 import { auditLog } from "@/lib/logging";
@@ -40,7 +40,7 @@ export async function GET(request: NextRequest, { params }: Params) {
     query = query.or(config.searchable.map((field) => `${field}.ilike.%${search}%`).join(","));
   }
   if (status && config.status) {
-    query = query.eq("status", status);
+    query = query.eq(config.statusField || "status", status);
   }
   if (!exportCsv) {
     const from = (page - 1) * pageSize;
@@ -76,6 +76,12 @@ export async function POST(request: NextRequest, { params }: Params) {
     return NextResponse.json({ message: "Invalid payload." }, { status: 400 });
   }
   const payload = normalizePayload(body as Record<string, unknown>, config.fields.map((field) => field.key));
+  for (const field of config.fields.filter((item) => item.type === "status")) {
+    const value = payload[field.key];
+    if (value != null && !(config.statusOptions || leadStatuses).includes(String(value))) {
+      return NextResponse.json({ message: `Invalid ${field.label.toLowerCase()}.` }, { status: 400 });
+    }
+  }
   const supabase = createSupabaseAdminClient();
   const { data, error } = await supabase.from(config.table).insert(payload).select("*").single();
   if (error) return NextResponse.json({ message: error.message }, { status: 500 });

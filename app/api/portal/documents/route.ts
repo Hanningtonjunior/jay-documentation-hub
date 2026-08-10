@@ -7,6 +7,8 @@ import { hasValidOrigin } from "@/lib/security";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 
 const allowedTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
+const allowedDocumentTypes = new Set(["Passport", "Passport Photo", "Civil ID / Residence Permit", "National ID", "Bank Statement", "Employment Letter", "Salary Certificate", "Travel Insurance Certificate", "Flight Itinerary", "Hotel Reservation", "Invitation Letter", "Sponsor Documents", "Birth Certificate", "Marriage Certificate", "Previous Visa", "Other"]);
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function GET() {
   const user = await requireUser();
@@ -16,7 +18,7 @@ export async function GET() {
     .select("id, document_type, file_name, file_size, expiry_date, verification_status, created_at")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
-  if (error) return NextResponse.json({ message: error.message }, { status: 500 });
+  if (error) return NextResponse.json({ message: "Unable to load documents." }, { status: 500 });
   return NextResponse.json({ data });
 }
 
@@ -33,15 +35,25 @@ export async function POST(request: NextRequest) {
   const tripId = String(formData.get("tripId") || "") || null;
   if (!(file instanceof File)) return NextResponse.json({ message: "File is required." }, { status: 400 });
   const maxBytes = Number(process.env.MAX_UPLOAD_BYTES || 10485760);
-  if (file.size > maxBytes) return NextResponse.json({ message: "File exceeds the 10 MB limit." }, { status: 400 });
+  if (file.size <= 0 || file.size > maxBytes) return NextResponse.json({ message: `File must be between 1 byte and ${Math.ceil(maxBytes / 1048576)} MB.` }, { status: 400 });
   if (!allowedTypes.includes(file.type)) return NextResponse.json({ message: "Unsupported file type." }, { status: 400 });
+  if (!allowedDocumentTypes.has(documentType)) return NextResponse.json({ message: "Unsupported document type." }, { status: 400 });
+  if (expiryDate && !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) return NextResponse.json({ message: "Invalid expiry date." }, { status: 400 });
+  if ((travellerId && !uuidPattern.test(travellerId)) || (tripId && !uuidPattern.test(tripId))) {
+    return NextResponse.json({ message: "Invalid document association." }, { status: 400 });
+  }
 
   const supabase = createSupabaseAdminClient();
-  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+  for (const [table, id] of [["travellers", travellerId], ["trips", tripId]] as const) {
+    if (!id) continue;
+    const { data: owned, error: ownershipError } = await supabase.from(table).select("id").eq("id", id).eq("user_id", user.id).maybeSingle();
+    if (ownershipError || !owned) return NextResponse.json({ message: "Document association not found." }, { status: 404 });
+  }
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-120) || "upload";
   const path = `${user.id}/${Date.now()}-${safeName}`;
   const bucket = process.env.DOCUMENT_BUCKET || "document-vault";
   const { error: uploadError } = await supabase.storage.from(bucket).upload(path, file, { contentType: file.type, upsert: false });
-  if (uploadError) return NextResponse.json({ message: uploadError.message }, { status: 500 });
+  if (uploadError) return NextResponse.json({ message: "Document upload failed." }, { status: 500 });
 
   const { data, error } = await supabase
     .from("documents")
@@ -58,7 +70,10 @@ export async function POST(request: NextRequest) {
     })
     .select("id")
     .single();
-  if (error) return NextResponse.json({ message: error.message }, { status: 500 });
+  if (error) {
+    await supabase.storage.from(bucket).remove([path]);
+    return NextResponse.json({ message: "Document record could not be saved." }, { status: 500 });
+  }
 
   await auditLog({ actorId: user.id, action: "document_upload", entityTable: "documents", entityId: data.id });
   if (user.email) {

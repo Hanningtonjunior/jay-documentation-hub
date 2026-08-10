@@ -54,6 +54,19 @@ export default function FlightSearchPage() {
       alert("Please select a departure date.");
       return;
     }
+    const today = new Date().toISOString().slice(0, 10);
+    if (origin.iata === destination.iata) {
+      alert("Origin and destination must be different.");
+      return;
+    }
+    if (departureDate < today) {
+      alert("Departure date cannot be in the past.");
+      return;
+    }
+    if (tripType === "round_trip" && (!returnDate || returnDate < departureDate)) {
+      alert("Select a return date on or after departure.");
+      return;
+    }
 
     setLoading(true);
 
@@ -139,6 +152,7 @@ const json = isRecord(parsedResponse) ? parsedResponse : {};
 
               <input
                 type="date"
+                min={new Date().toISOString().slice(0, 10)}
                 value={departureDate}
                 onChange={(e) =>
                   setDepartureDate(e.target.value)
@@ -153,8 +167,9 @@ const json = isRecord(parsedResponse) ? parsedResponse : {};
                   Return
                 </label>
 
-                <input
+              <input
                   type="date"
+                  min={departureDate || new Date().toISOString().slice(0, 10)}
                   value={returnDate}
                   onChange={(e) =>
                     setReturnDate(e.target.value)

@@ -13,6 +13,7 @@ export default function PortalLoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
   event.preventDefault();
@@ -26,28 +27,28 @@ export default function PortalLoginPage() {
     return;
   }
 
-  const supabase = createSupabaseBrowserClient();
+  setLoading(true);
+  try {
+    const supabase = createSupabaseBrowserClient();
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) {
+      setMessage(error.message);
+      return;
+    }
 
-  const { error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
-
-  if (error) {
-    setMessage(error.message);
-    return;
-  }
-
-  const redirect = sessionStorage.getItem("redirectAfterLogin");
-
-  if (redirect) {
+    const requested = new URLSearchParams(window.location.search).get("next");
+    const stored = sessionStorage.getItem("redirectAfterLogin");
+    const destination = [requested, stored].find(
+      (value): value is string => Boolean(value?.startsWith("/") && !value.startsWith("//")),
+    ) || "/portal";
     sessionStorage.removeItem("redirectAfterLogin");
-    router.push(redirect);
-  } else {
-    router.push("/portal");
+    router.push(destination);
+    router.refresh();
+  } catch {
+    setMessage("Unable to sign in right now. Check your connection and try again.");
+  } finally {
+    setLoading(false);
   }
-
-  router.refresh();
 }
   return (
     <section className="flex min-h-[70vh] items-center justify-center bg-muted px-4 py-16">
@@ -65,10 +66,10 @@ export default function PortalLoginPage() {
               <Label htmlFor="password">Password</Label>
               <Input id="password" type="password" value={password} onChange={(event) => setPassword(event.target.value)} required />
             </div>
-            <Button type="submit" className="w-full">
-  Sign In
-</Button>
-            {message ? <p className="text-sm text-red-600">{message}</p> : null}
+            <Button type="submit" className="w-full" disabled={loading}>
+              {loading ? "Signing in..." : "Sign In"}
+            </Button>
+            {message ? <p role="alert" className="text-sm text-red-600">{message}</p> : null}
           </form>
         </CardContent>
       </Card>

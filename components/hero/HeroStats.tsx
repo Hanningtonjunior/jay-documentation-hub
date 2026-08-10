@@ -14,6 +14,8 @@ interface HeroStatsProps {
 function HeroStatsComponent({ className }: HeroStatsProps) {
   const reduceMotion = useReducedMotion();
 
+  if (!HERO_STATS.length) return null;
+
   return (
     <motion.dl
       initial={reduceMotion ? false : { opacity: 0, y: 30 }}

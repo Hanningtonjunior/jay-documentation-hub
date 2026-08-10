@@ -107,6 +107,8 @@ function getLayover(current: FlightSegment, next?: FlightSegment) {
 
   <div className="flex items-center gap-4">
 
+    {/* Duffel returns carrier logo hosts dynamically, so they cannot be predeclared for Next Image. */}
+    {/* eslint-disable-next-line @next/next/no-img-element */}
     <img
       src={segment.marketing_carrier.logo_symbol_url}
       alt={segment.marketing_carrier.name}

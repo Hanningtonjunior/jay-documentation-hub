@@ -10,7 +10,7 @@ Production-ready MVP website for Jay Documentation Hub, built with Next.js 15, T
 - Protected `/admin` route using Supabase Auth
 - Full admin CRUD with search, filters, pagination and CSV export
 - Client portal with request tracking, invoices and secure document vault
-- Duffel flight search integration with demo fallback
+- Duffel flight search and order integration with persisted test/production provider responses
 - Hotel inquiry and travel advisor lead capture
 - WhatsApp quick actions and analytics tracking
 - Stripe Checkout for paid consultations
@@ -52,4 +52,4 @@ See `docs/phase2-setup.md` and `docs/test-plan.md` for the production hardening,
 
 ## Environment Variables
 
-The MVP can render without production keys. Supabase and Stripe remain responsible for business persistence and payments; Jay Mail configuration is server-only and documented in `docs/jay-mail-transactional.md`.
+The UI can build without provider keys, but persistence, payments, airline booking and email endpoints remain unavailable and `/api/health` reports a degraded state until Supabase, Stripe, Duffel and all Jay Mail template variables are configured. Jay Mail configuration is server-only and documented in `docs/jay-mail-transactional.md`.

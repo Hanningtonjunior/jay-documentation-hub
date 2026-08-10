@@ -14,7 +14,7 @@ export async function GET(_: Request, { params }: Params) {
 
   const bucket = process.env.DOCUMENT_BUCKET || "document-vault";
   const { data: signed, error: signedError } = await supabase.storage.from(bucket).createSignedUrl(data.file_path, 60);
-  if (signedError) return NextResponse.json({ message: signedError.message }, { status: 500 });
+  if (signedError) return NextResponse.json({ message: "Unable to prepare the download." }, { status: 500 });
 
   await auditLog({ actorId: user.id, action: "document_download", entityTable: "documents", entityId: id });
   return NextResponse.json({ url: signed.signedUrl });

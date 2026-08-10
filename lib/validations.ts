@@ -15,6 +15,9 @@ export const flightRequestSchema = z.object({
   returnDate: z.string().optional(),
   passengers: z.coerce.number().int().min(1).max(20),
   notes: z.string().max(1200).optional()
+}).superRefine((data, ctx) => {
+  if (data.travelDate < new Date().toISOString().slice(0, 10)) ctx.addIssue({ code: "custom", path: ["travelDate"], message: "Travel date cannot be in the past" });
+  if (data.returnDate && data.returnDate < data.travelDate) ctx.addIssue({ code: "custom", path: ["returnDate"], message: "Return must be on or after travel date" });
 });
 
 export const visaRequestSchema = z.object({
@@ -25,7 +28,7 @@ export const visaRequestSchema = z.object({
   email,
   phone,
   notes: z.string().max(1200).optional()
-});
+}).refine((data) => data.travelDate >= new Date().toISOString().slice(0, 10), { path: ["travelDate"], message: "Travel date cannot be in the past" });
 
 export const contactSchema = z.object({
   name: required,
@@ -41,7 +44,7 @@ export const consultationSchema = z.object({
   topic: required,
   preferredDate: z.string().min(1, "Preferred date is required"),
   notes: z.string().max(1200).optional()
-});
+}).refine((data) => data.preferredDate >= new Date().toISOString().slice(0, 10), { path: ["preferredDate"], message: "Preferred date cannot be in the past" });
 
 export const hotelRequestSchema = z.object({
   name: required,
@@ -53,6 +56,9 @@ export const hotelRequestSchema = z.object({
   guests: z.coerce.number().int().min(1).max(20),
   budget: z.string().optional(),
   notes: z.string().max(1200).optional()
+}).superRefine((data, ctx) => {
+  if (data.checkIn < new Date().toISOString().slice(0, 10)) ctx.addIssue({ code: "custom", path: ["checkIn"], message: "Check-in cannot be in the past" });
+  if (data.checkOut <= data.checkIn) ctx.addIssue({ code: "custom", path: ["checkOut"], message: "Check-out must be after check-in" });
 });
 
 export const advisorLeadSchema = z.object({
@@ -72,11 +78,11 @@ export const flightSearchSchema = z
     offerId: z.string().optional(),
 
     tripType: z
-      .enum(["one_way", "round_trip", "multi_city"])
+      .enum(["one_way", "round_trip"])
       .optional(),
 
-    origin: z.string().optional(),
-    destination: z.string().optional(),
+    origin: z.string().regex(/^[A-Z]{3}$/).optional(),
+    destination: z.string().regex(/^[A-Z]{3}$/).optional(),
 
     departureDate: z.string().optional(),
     returnDate: z.string().optional(),
@@ -112,6 +118,12 @@ export const flightSearchSchema = z
     if (data.adults === undefined) ctx.addIssue({ code: "custom", path: ["adults"], message: "Required" });
     if (data.children === undefined) ctx.addIssue({ code: "custom", path: ["children"], message: "Required" });
     if (!data.cabinClass) ctx.addIssue({ code: "custom", path: ["cabinClass"], message: "Required" });
+    if (data.origin && data.destination && data.origin === data.destination) ctx.addIssue({ code: "custom", path: ["destination"], message: "Destination must differ from origin" });
+    if (data.departureDate && !/^\d{4}-\d{2}-\d{2}$/.test(data.departureDate)) ctx.addIssue({ code: "custom", path: ["departureDate"], message: "Invalid date" });
+    if (data.departureDate && data.departureDate < new Date().toISOString().slice(0, 10)) ctx.addIssue({ code: "custom", path: ["departureDate"], message: "Departure cannot be in the past" });
+    if (data.tripType === "round_trip" && !data.returnDate) ctx.addIssue({ code: "custom", path: ["returnDate"], message: "Return date is required" });
+    if (data.returnDate && data.departureDate && data.returnDate < data.departureDate) ctx.addIssue({ code: "custom", path: ["returnDate"], message: "Return must be on or after departure" });
+    if ((data.adults || 0) + (data.children || 0) > 9) ctx.addIssue({ code: "custom", path: ["children"], message: "A maximum of 9 travellers is supported" });
   });
 export type FlightRequestInput = z.infer<typeof flightRequestSchema>;
 export type VisaRequestInput = z.infer<typeof visaRequestSchema>;

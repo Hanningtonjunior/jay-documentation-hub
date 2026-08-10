@@ -7,6 +7,7 @@ import { createSupabaseAdminClient } from "@/lib/supabase";
 import { stripe } from "@/lib/stripe";
 import { siteUrl } from "@/lib/utils";
 import { consultationSchema } from "@/lib/validations";
+import { getCurrentUser } from "@/lib/auth";
 
 export async function POST(request: NextRequest) {
   if (!hasValidOrigin(request)) return NextResponse.json({ message: "Invalid request origin." }, { status: 403 });
@@ -15,19 +16,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "Too many requests. Please try again shortly." }, { status: 429 });
   }
 
-  const parsed = consultationSchema.safeParse(await request.json());
+  const parsed = consultationSchema.safeParse(await request.json().catch(() => null));
   if (!parsed.success) {
     return NextResponse.json({ message: "Invalid form submission.", errors: parsed.error.flatten() }, { status: 400 });
   }
 
   const data = parsed.data;
-  let consultationId: string | null = null;
-
-  if (process.env.SUPABASE_SERVICE_ROLE_KEY) {
-    const supabase = createSupabaseAdminClient();
-    const { data: created, error } = await supabase
-      .from("consultations")
-      .insert({
+  const user = await getCurrentUser();
+  const supabase = createSupabaseAdminClient();
+  const { data: created, error } = await supabase
+    .from("consultations")
+    .insert({
+        user_id: user?.id || null,
         name: data.name,
         email: data.email,
         phone: data.phone,
@@ -37,14 +37,12 @@ export async function POST(request: NextRequest) {
         payment_status: "pending",
         status: "New"
       })
-      .select("id")
-      .single();
-    if (error) return NextResponse.json({ message: error.message }, { status: 500 });
-    consultationId = created.id;
-  }
+    .select("id")
+    .single();
+  if (error) return NextResponse.json({ message: "Consultation request could not be saved. Please try again." }, { status: 503 });
+  const consultationId = created.id;
 
-  if (consultationId) {
-    await sendJayMailEvent({
+  await sendJayMailEvent({
       event: "consultation.requested",
       to: data.email,
       variables: {
@@ -55,19 +53,18 @@ export async function POST(request: NextRequest) {
       },
       idempotencyKey: jayMailIdempotency.consultationRequested(consultationId),
     });
-  }
 
   if (stripe && process.env.CONSULTATION_PRICE_ID) {
     const session = await stripe.checkout.sessions.create({
       mode: "payment",
       line_items: [{ price: process.env.CONSULTATION_PRICE_ID, quantity: 1 }],
       customer_email: data.email,
-      metadata: { consultationId: consultationId || "unconfigured-supabase" },
+      metadata: { consultationId },
       success_url: siteUrl("/consultation?success=true"),
       cancel_url: siteUrl("/consultation?canceled=true")
     });
     return NextResponse.json({ url: session.url });
   }
 
-  return NextResponse.json({ message: "Consultation request received. Stripe is not configured yet." });
+  return NextResponse.json({ message: "Consultation request received. The team will confirm next steps." });
 }

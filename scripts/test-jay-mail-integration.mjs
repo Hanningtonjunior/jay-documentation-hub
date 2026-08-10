@@ -493,7 +493,7 @@ assert.match(
 );
 
 const compatibleResponses = new Map([
-  ["app/api/consultation/route.ts", "Consultation request received. Stripe is not configured yet."],
+  ["app/api/consultation/route.ts", "Consultation request received. The team will confirm next steps."],
   ["app/api/flight-request/route.ts", "Flight request received."],
   ["app/api/visa-request/route.ts", "Visa request received."],
   ["app/api/hotels/route.ts", "Hotel inquiry received."],

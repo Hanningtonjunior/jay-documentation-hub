@@ -3,6 +3,7 @@
 import { motion, useInView } from "framer-motion";
 import { useRef } from "react";
 import { Plane, Building2, FileCheck, Users, ArrowUpRight } from "lucide-react";
+import Image from "next/image";
 
 const SERVICES = [
   {
@@ -10,8 +11,8 @@ const SERVICES = [
     Icon: Plane,
     label: "Flights",
     title: "Fly Anywhere,\nAnytime",
-    tagline: "600+ airlines · Best price guarantee · Instant confirmation",
-    href: "/flights",
+    tagline: "Live Duffel fares · Secure payment · Airline confirmation",
+    href: "/flights/search",
     image: "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?w=900&q=85&auto=format&fit=crop",
     overlayFrom: "from-blue-900/80",
     overlayTo: "to-blue-600/30",
@@ -24,7 +25,7 @@ const SERVICES = [
     Icon: Building2,
     label: "Hotels",
     title: "Stay in\nStyle",
-    tagline: "850K+ properties · Free cancellation · 24/7 support",
+    tagline: "Request-based recommendations · Clear terms · Human support",
     href: "/hotels",
     image: "https://images.unsplash.com/photo-1582719508461-905c673771fd?w=700&q=85&auto=format&fit=crop",
     overlayFrom: "from-purple-900/80",
@@ -38,8 +39,8 @@ const SERVICES = [
     Icon: FileCheck,
     label: "Visa Services",
     title: "Borders Made\nSimple",
-    tagline: "95% approval rate · Expert review · 72hr processing",
-    href: "/visa",
+    tagline: "Requirements guidance · Document review · Application support",
+    href: "/visa-assistance",
     image: "https://images.unsplash.com/photo-1561489413-985b06da5bee?w=700&q=85&auto=format&fit=crop",
     overlayFrom: "from-teal-900/80",
     overlayTo: "to-teal-600/30",
@@ -52,7 +53,7 @@ const SERVICES = [
     Icon: Users,
     label: "Travel Advisor",
     title: "Your Journey,\nPerfected",
-    tagline: "3,200+ certified advisors · Personalised plans · Free consultation",
+    tagline: "Personalised planning · Documentation timing · Human support",
     href: "/travel-advisor",
     image: "https://images.unsplash.com/photo-1488646953014-85cb44e25828?w=900&q=85&auto=format&fit=crop",
     overlayFrom: "from-amber-900/80",
@@ -77,10 +78,12 @@ function ServiceTile({ s, index }: { s: typeof SERVICES[0]; index: number }) {
       className={`group relative overflow-hidden rounded-2xl cursor-pointer block ${s.span} ${s.height}`}
     >
       {/* Photo */}
-      <img
+      <Image
         src={s.image}
         alt={s.label}
-        className="absolute inset-0 w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
+        fill
+        sizes="(min-width: 768px) 58vw, 100vw"
+        className="object-cover transition-transform duration-700 group-hover:scale-105"
       />
 
       {/* Gradient overlay */}

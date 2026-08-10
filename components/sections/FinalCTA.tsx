@@ -2,13 +2,14 @@
 
 import { useRef } from "react";
 import { motion, useInView } from "framer-motion";
-import { Phone, ArrowRight, Star, Shield, RotateCcw, BadgeDollarSign } from "lucide-react";
+import { Phone, ArrowRight, Shield, RotateCcw, BadgeDollarSign } from "lucide-react";
+import Image from "next/image";
 
 const TRUST = [
-  { Icon: BadgeDollarSign, label: "No booking fees" },
-  { Icon: RotateCcw,       label: "Free cancellation" },
-  { Icon: BadgeDollarSign, label: "Price match guarantee" },
-  { Icon: Shield,          label: "ATOL protected" },
+  { Icon: BadgeDollarSign, label: "Transparent pricing" },
+  { Icon: RotateCcw,       label: "Fare terms shown" },
+  { Icon: BadgeDollarSign, label: "Secure Stripe checkout" },
+  { Icon: Shield,          label: "Protected document access" },
 ];
 
 export function FinalCTA() {
@@ -21,24 +22,17 @@ export function FinalCTA() {
 
         {/* Left — cinematic photo panel */}
         <div className="relative lg:w-[45%] min-h-[300px] lg:min-h-0 overflow-hidden">
-          <img
+          <Image
             src="https://images.unsplash.com/photo-1469854523086-cc02fe5d8800?w=1200&q=85&auto=format&fit=crop"
             alt="Travel"
-            className="absolute inset-0 w-full h-full object-cover"
+            fill
+            sizes="(min-width: 1024px) 45vw, 100vw"
+            className="object-cover"
           />
           {/* Right-side fade into dark panel */}
           <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-slate-900 hidden lg:block" />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-900/80 via-transparent to-transparent lg:hidden" />
 
-          {/* Floating rating pill on photo */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }} animate={isInView ? { opacity: 1, y: 0 } : {}} transition={{ delay: 0.4 }}
-            className="absolute bottom-6 left-6 flex items-center gap-2 px-4 py-2 rounded-full"
-            style={{ backdropFilter: "blur(12px)", WebkitBackdropFilter: "blur(12px)", background: "rgba(15,23,42,0.55)", border: "1px solid rgba(255,255,255,0.15)" }}
-          >
-            {[1,2,3,4,5].map(i => <Star key={i} className="w-3 h-3 fill-amber-400 text-amber-400" />)}
-            <span className="text-white text-xs font-semibold ml-1">4.9 · 2.4M+ travellers</span>
-          </motion.div>
         </div>
 
         {/* Right — dark content panel */}
@@ -66,7 +60,7 @@ export function FinalCTA() {
               initial={{ opacity: 0, y: 14 }} animate={isInView ? { opacity: 1, y: 0 } : {}} transition={{ duration: 0.6, delay: 0.2 }}
               className="text-slate-400 text-base leading-relaxed mb-8"
             >
-              Speak to a travel expert who&apos;ll turn your dream trip into a meticulously planned reality — tailored to your budget, timeline, and style.
+              Share your route, timing and document needs so the travel team can review the request and confirm available support.
             </motion.p>
 
             <motion.div
@@ -80,10 +74,10 @@ export function FinalCTA() {
                 className="flex items-center justify-center gap-2.5 px-7 py-3.5 bg-blue-600 hover:bg-blue-500 text-white font-bold rounded-full text-sm transition-colors duration-200"
               >
                 <Phone className="w-4 h-4" />
-                Free Consultation
+                Contact Travel Team
               </motion.a>
               <motion.a
-                href="/destinations"
+                href="/#destinations"
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.97 }}
                 className="flex items-center justify-center gap-2 px-7 py-3.5 border border-slate-600 text-slate-300 hover:text-white hover:border-slate-400 font-semibold rounded-full text-sm transition-all duration-200"

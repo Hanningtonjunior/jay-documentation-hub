@@ -119,7 +119,7 @@ function HeroContentComponent({ content }: HeroContentProps) {
       </motion.div>
 
       {/* Trust badges */}
-      <motion.ul
+      {TRUST_BADGES.length ? <motion.ul
         variants={item}
         className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-3 lg:justify-start"
         aria-label="Trust indicators"
@@ -145,7 +145,7 @@ function HeroContentComponent({ content }: HeroContentProps) {
             <span className="text-white/65">{badge.label}</span>
           </li>
         ))}
-      </motion.ul>
+      </motion.ul> : null}
     </motion.div>
   );
 }

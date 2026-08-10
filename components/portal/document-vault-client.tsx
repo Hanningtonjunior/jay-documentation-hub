@@ -19,11 +19,22 @@ const documentTypes = ["Passport", "Passport Photo", "Civil ID / Residence Permi
 export function DocumentVaultClient() {
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [message, setMessage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [uploading, setUploading] = useState(false);
+  const [downloadingId, setDownloadingId] = useState<string | null>(null);
 
   async function load() {
-    const response = await fetch("/api/portal/documents");
-    const json = await response.json();
-    if (response.ok) setDocuments(json.data || []);
+    setLoading(true);
+    try {
+      const response = await fetch("/api/portal/documents");
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(json.message || "Unable to load documents.");
+      setDocuments(json.data || []);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Unable to load documents.");
+    } finally {
+      setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -33,22 +44,38 @@ export function DocumentVaultClient() {
   async function upload(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setMessage(null);
-    const response = await fetch("/api/portal/documents", {
-      method: "POST",
-      body: new FormData(event.currentTarget)
-    });
-    const json = await response.json();
-    setMessage(response.ok ? "Document uploaded securely." : json.message || "Upload failed.");
-    if (response.ok) {
-      event.currentTarget.reset();
+    const formElement = event.currentTarget;
+    setUploading(true);
+    try {
+      const response = await fetch("/api/portal/documents", {
+        method: "POST",
+        body: new FormData(formElement)
+      });
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(json.message || "Upload failed.");
+      setMessage("Document uploaded securely.");
+      formElement.reset();
       await load();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Upload failed.");
+    } finally {
+      setUploading(false);
     }
   }
 
   async function download(id: string) {
-    const response = await fetch(`/api/portal/documents/${id}/download`);
-    const json = await response.json();
-    if (response.ok && json.url) window.open(json.url, "_blank", "noreferrer");
+    setMessage(null);
+    setDownloadingId(id);
+    try {
+      const response = await fetch(`/api/portal/documents/${id}/download`);
+      const json = await response.json().catch(() => ({}));
+      if (!response.ok || !json.url) throw new Error(json.message || "Download failed.");
+      window.open(json.url, "_blank", "noopener,noreferrer");
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : "Download failed.");
+    } finally {
+      setDownloadingId(null);
+    }
   }
 
   return (
@@ -70,8 +97,8 @@ export function DocumentVaultClient() {
             <input id="file" name="file" type="file" accept="application/pdf,image/jpeg,image/png,image/webp" required className="block w-full text-sm" />
           </div>
         </div>
-        <Button type="submit">Upload Document</Button>
-        {message ? <p className="text-sm font-medium text-primary">{message}</p> : null}
+        <Button type="submit" disabled={uploading}>{uploading ? "Uploading..." : "Upload Document"}</Button>
+        {message ? <p role="status" aria-live="polite" className="text-sm font-medium text-primary">{message}</p> : null}
       </form>
       <div className="rounded-lg border bg-white">
         {documents.map((doc) => (
@@ -81,10 +108,11 @@ export function DocumentVaultClient() {
               <p className="text-sm text-slate-600">{doc.file_name} · {(doc.file_size / 1024).toFixed(1)} KB</p>
               <p className="text-xs text-slate-500">{doc.verification_status.replaceAll("_", " ")}{doc.expiry_date ? ` · Expires ${doc.expiry_date}` : ""}</p>
             </div>
-            <Button type="button" variant="outline" onClick={() => download(doc.id)}>Download</Button>
+            <Button type="button" variant="outline" disabled={downloadingId === doc.id} onClick={() => download(doc.id)}>{downloadingId === doc.id ? "Preparing..." : "Download"}</Button>
           </div>
         ))}
-        {!documents.length ? <p className="p-4 text-sm text-slate-600">No documents uploaded yet.</p> : null}
+        {loading ? <p className="p-4 text-sm text-slate-600">Loading documents...</p> : null}
+        {!loading && !documents.length ? <p className="p-4 text-sm text-slate-600">No documents uploaded yet.</p> : null}
       </div>
     </div>
   );

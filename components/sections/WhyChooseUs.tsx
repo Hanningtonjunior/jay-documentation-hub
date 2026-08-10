@@ -4,54 +4,54 @@ import { useRef } from "react";
 import { motion, useInView } from "framer-motion";
 import {
   BadgeDollarSign, HeadphonesIcon, ShieldCheck,
-  Plane, Zap, Gift, ArrowRight,
+  Plane, Zap, FolderLock, ArrowRight,
 } from "lucide-react";
 
 const FEATURES = [
   {
     Icon: BadgeDollarSign,
-    title: "Best Price Guarantee",
-    description: "We match any lower price you find — or refund the difference plus 10%. No questions asked.",
+    title: "Transparent Flight Pricing",
+    description: "Supplier fare, customer total, currency and JAY markup are calculated separately on the server.",
     iconColor: "text-blue-600",
     iconBg: "bg-blue-50",
     number: "01",
   },
   {
     Icon: HeadphonesIcon,
-    title: "24/7 Expert Support",
-    description: "Our travel specialists are available around the clock in 40+ languages — phone, chat or email.",
+    title: "Human Travel Support",
+    description: "Contact JAY by email, WhatsApp or a consultation request when a trip needs personal review.",
     iconColor: "text-purple-600",
     iconBg: "bg-purple-50",
     number: "02",
   },
   {
     Icon: ShieldCheck,
-    title: "Secure & Protected",
-    description: "Every booking is covered by industry-leading fraud protection, ATOL bonding, and travel insurance.",
+    title: "Secure Payment Handling",
+    description: "Stripe Checkout handles card details; JAY stores only the trusted payment and booking references needed for support.",
     iconColor: "text-emerald-600",
     iconBg: "bg-emerald-50",
     number: "03",
   },
   {
     Icon: Plane,
-    title: "600+ Airlines",
-    description: "Real-time access to global GDS inventory — every major airline and hundreds of low-cost carriers.",
+    title: "Live Airline Offers",
+    description: "Flight searches and airline order creation use current offers returned through Duffel.",
     iconColor: "text-sky-600",
     iconBg: "bg-sky-50",
     number: "04",
   },
   {
     Icon: Zap,
-    title: "Instant Confirmation",
-    description: "Book in seconds. Your tickets, hotel vouchers and visa documents are delivered instantly to your inbox.",
+    title: "Verified Booking Confirmation",
+    description: "A booking is shown as confirmed only after payment is recorded and the airline order succeeds.",
     iconColor: "text-amber-600",
     iconBg: "bg-amber-50",
     number: "05",
   },
   {
-    Icon: Gift,
-    title: "JAY Loyalty Rewards",
-    description: "Earn points on every booking. Redeem for upgrades, lounge access, free nights and exclusive member perks.",
+    Icon: FolderLock,
+    title: "Private Customer Portal",
+    description: "Authenticated customers can review bookings and access their private document vault.",
     iconColor: "text-rose-600",
     iconBg: "bg-rose-50",
     number: "06",
@@ -110,7 +110,7 @@ export function WhyChooseUs() {
           </motion.h2>
           <motion.p initial={{ opacity: 0 }} animate={isTitleInView ? { opacity: 1 } : {}} transition={{ duration: 0.5, delay: 0.2 }}
             className="text-slate-500 text-base leading-relaxed">
-            Two decades of experience crafting journeys that go beyond the ticket.
+            Practical travel workflows backed by secure payments, verified provider responses and human support.
           </motion.p>
         </div>
 
@@ -138,7 +138,7 @@ export function WhyChooseUs() {
 
           <div className="relative text-center sm:text-left">
             <h3 className="text-xl sm:text-2xl font-extrabold text-white mb-1">Ready to explore the world?</h3>
-            <p className="text-blue-200 text-sm">Join 2.4 million travellers who trust JAY Travel.</p>
+            <p className="text-blue-200 text-sm">Search current fares or ask the team to review a complex journey.</p>
           </div>
           <motion.a href="/contact" whileHover={{ scale: 1.04 }} whileTap={{ scale: 0.97 }}
             className="relative shrink-0 flex items-center gap-2 px-7 py-3.5 bg-white text-blue-700 font-bold rounded-full text-sm hover:bg-blue-50 transition-colors duration-200">

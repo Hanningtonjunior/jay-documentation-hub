@@ -26,28 +26,33 @@ export function LeadForm<T extends FieldValues>({ schema, endpoint, defaults, su
   async function onSubmit(values: T) {
     setLoading(true);
     setStatus(null);
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(values)
-    });
-    const result = await response.json();
-    setLoading(false);
+    try {
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(values)
+      });
+      const result = await response.json().catch(() => ({})) as { message?: string; url?: string };
 
-    if (!response.ok) {
-      setStatus(result.message || "Something went wrong. Please try again.");
-      return;
+      if (!response.ok) {
+        setStatus(result.message || "Something went wrong. Please try again.");
+        return;
+      }
+
+      if (result.url) {
+        trackEvent("consultation_booking_started", { endpoint });
+        window.location.assign(result.url);
+        return;
+      }
+
+      form.reset(defaults);
+      trackEvent("form_submission", { endpoint });
+      setStatus(result.message || "Submitted successfully.");
+    } catch {
+      setStatus("Unable to submit right now. Check your connection and try again.");
+    } finally {
+      setLoading(false);
     }
-
-    if (result.url) {
-      trackEvent("consultation_booking_started", { endpoint });
-      window.location.href = result.url;
-      return;
-    }
-
-    form.reset(defaults);
-    trackEvent("form_submission", { endpoint });
-    setStatus(result.message || "Submitted successfully.");
   }
 
   return (
@@ -56,7 +61,7 @@ export function LeadForm<T extends FieldValues>({ schema, endpoint, defaults, su
       <Button type="submit" size="lg" disabled={loading}>
         {loading ? "Submitting..." : submitLabel}
       </Button>
-      {status ? <p className="text-sm font-medium text-primary">{status}</p> : null}
+      {status ? <p role="status" aria-live="polite" className="text-sm font-medium text-primary">{status}</p> : null}
     </form>
   );
 }

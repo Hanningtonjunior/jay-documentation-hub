@@ -14,7 +14,7 @@ type RuleResult = { status: string; rule: Record<string, string> | null; documen
 
 async function request(url: string, body?: unknown) {
   const response = await fetch(url, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : undefined);
-  const json = await response.json();
+  const json = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(json.message || "Something went wrong.");
   return json;
 }
@@ -25,6 +25,7 @@ export function StartMyTripClient() {
   const [form, setForm] = useState<Traveller>({ legalFirstName: "", lastName: "", nationality: "", residenceCountry: "", dateOfBirth: "", passportNumber: "", passportExpiryDate: "" });
   const [trip, setTrip] = useState({ originCountry: "", destinationCountry: "", departureDate: "", returnDate: "", purpose: "TOURISM" });
   const [tripId, setTripId] = useState(""); const [result, setResult] = useState<RuleResult | null>(null); const [insurance, setInsurance] = useState(false);
+  const [createdApplicationId, setCreatedApplicationId] = useState("");
 
   useEffect(() => { void (async () => { try { const json = await request("/api/travellers"); setTravellers(json.data || []); if (json.data?.[0]) setTravellerId(json.data[0].id); } catch { setNotice("Sign in to save and continue your trip."); } })(); }, []);
   const selected = useMemo(() => travellers.find((item) => item.id === travellerId), [travellers, travellerId]);
@@ -41,7 +42,7 @@ export function StartMyTripClient() {
       if (step === 0) await saveTraveller();
       if (step === 1) { await saveTrip(); const traveller = selected || form; const json = await request("/api/visa/check", { passportCountry: traveller.nationality, residenceCountry: traveller.residence_country || traveller.residenceCountry, destinationCountry: trip.destinationCountry, travelPurpose: trip.purpose }); setResult(json); }
       if (step === 4 && insurance) await request("/api/insurance/requests", { tripId, travellerId, destinationCountry: trip.destinationCountry, residenceCountry: selected?.residence_country || form.residenceCountry, departureDate: trip.departureDate, returnDate: trip.returnDate });
-      if (step === 6) { const json = await request("/api/visa/applications", { tripId, travellerId, ruleId: result?.rule?.id, visaType: result?.rule?.visa_type, destinationCountry: trip.destinationCountry, purpose: trip.purpose, departureDate: trip.departureDate, returnDate: trip.returnDate, documents: result?.documents || [] }); setNotice(`Application ${json.data.reference} created. You can track it in your portal.`); return; }
+      if (step === 6) { if (createdApplicationId) return; const json = await request("/api/visa/applications", { tripId, travellerId, ruleId: result?.rule?.id, visaType: result?.rule?.visa_type, destinationCountry: trip.destinationCountry, purpose: trip.purpose, departureDate: trip.departureDate, returnDate: trip.returnDate, documents: result?.documents || [] }); setCreatedApplicationId(json.data.id); setNotice(`Application ${json.data.reference} ${json.duplicate ? "already exists" : "created"}. You can track it in your portal.`); return; }
       setStep((value) => Math.min(value + 1, steps.length - 1));
     } catch (error) { setNotice(error instanceof Error ? error.message : "Unable to save your progress."); } finally { setBusy(false); }
   }
@@ -60,8 +61,8 @@ export function StartMyTripClient() {
       {step === 4 && <div><label className="flex items-center gap-3 rounded-lg border p-4"><input type="checkbox" checked={insurance} onChange={(e) => setInsurance(e.target.checked)} /> Request travel insurance assistance for this trip</label><p className="mt-4 text-sm text-slate-500">{INSURANCE_DISCLAIMER}</p></div>}
       {step === 5 && <div className="grid gap-4 md:grid-cols-2"><a className="rounded-lg border p-5 font-semibold text-primary hover:bg-muted" href="/flights/search">Add Flight →</a><a className="rounded-lg border p-5 font-semibold text-primary hover:bg-muted" href="/hotels">Add Hotel →</a><p className="md:col-span-2 text-sm text-slate-600">Already booked elsewhere? Upload your itinerary or reservation to the Document Vault after creating your application.</p></div>}
       {step === 6 && <div className="space-y-3"><p><strong>{trip.originCountry || "Origin"}</strong> → <strong>{trip.destinationCountry || "Destination"}</strong></p><p>Traveller: {selected ? `${selected.legal_first_name} ${selected.last_name}` : `${form.legalFirstName} ${form.lastName}`}</p><p>Visa: {result?.status?.replaceAll('_',' ') || "Specialist verification required"}</p><p>Insurance assistance: {insurance ? "Requested" : "Not requested"}</p><p className="text-sm text-slate-500">Payment is requested separately only after Jay confirms the applicable service and price.</p></div>}
-      {notice && <p className="rounded-md bg-muted p-3 text-sm">{notice}</p>}
-      <div className="flex flex-wrap justify-between gap-3 border-t pt-5"><Button variant="outline" disabled={step === 0 || busy} onClick={() => setStep((value) => value - 1)}>Back</Button><div className="flex gap-2"><Button variant="outline" disabled={busy} onClick={saveLater}>Save & Continue Later</Button><Button disabled={busy} onClick={continueStep}>{step === 6 ? "Create application" : "Continue"}</Button></div></div>
+      {notice && <p role="status" aria-live="polite" className="rounded-md bg-muted p-3 text-sm">{notice}</p>}
+      <div className="flex flex-wrap justify-between gap-3 border-t pt-5"><Button variant="outline" disabled={step === 0 || busy} onClick={() => setStep((value) => value - 1)}>Back</Button><div className="flex gap-2"><Button variant="outline" disabled={busy} onClick={saveLater}>Save & Continue Later</Button><Button disabled={busy || Boolean(createdApplicationId)} onClick={continueStep}>{createdApplicationId ? "Application created" : step === 6 ? "Create application" : "Continue"}</Button></div></div>
     </CardContent></Card>
   </div>;
 }

@@ -14,10 +14,6 @@ const trips = [
     value: "round_trip",
     label: "Round Trip",
   },
-  {
-    value: "multi_city",
-    label: "Multi City",
-  },
 ];
 
 export default function TripSelector({

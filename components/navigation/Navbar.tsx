@@ -3,6 +3,7 @@
 import { memo, useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { usePathname } from "next/navigation";
 import { motion, useMotionValueEvent, useScroll, useReducedMotion } from "framer-motion";
 import { Menu } from "lucide-react";
 
@@ -17,6 +18,8 @@ const SCROLL_THRESHOLD = 40;
 function NavbarComponent() {
   const [scrolled, setScrolled] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const pathname = usePathname();
+  const solid = scrolled || pathname !== "/";
   const reduceMotion = useReducedMotion();
   const { scrollY } = useScroll();
 
@@ -44,7 +47,7 @@ function NavbarComponent() {
         transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
         className={cn(
           "fixed inset-x-0 top-0 z-50 transition-colors duration-500",
-          scrolled
+          solid
             ? "border-b border-slate-200/60 bg-white/80 shadow-[0_4px_30px_rgba(0,0,0,0.06)] backdrop-blur-2xl dark:border-white/10 dark:bg-slate-950/80 dark:shadow-[0_4px_30px_rgba(0,0,0,0.3)]"
             : "bg-transparent",
         )}
@@ -73,7 +76,7 @@ function NavbarComponent() {
               <span
                 className={cn(
                   "absolute -inset-1 -z-10 rounded-xl opacity-0 blur-md transition-opacity duration-500 group-hover:opacity-100",
-                  scrolled ? "bg-brand-400/30" : "bg-white/30",
+                  solid ? "bg-brand-400/30" : "bg-white/30",
                 )}
                 aria-hidden="true"
               />
@@ -83,7 +86,7 @@ function NavbarComponent() {
               <span
                 className={cn(
                   "block text-sm font-bold leading-tight tracking-tight transition-colors duration-300",
-                  scrolled
+                  solid
                     ? "text-slate-900 dark:text-white"
                     : "text-white",
                 )}
@@ -93,7 +96,7 @@ function NavbarComponent() {
               <span
                 className={cn(
                   "block text-[0.6rem] font-medium uppercase tracking-[0.14em] transition-colors duration-300",
-                  scrolled
+                  solid
                     ? "text-slate-400 dark:text-slate-500"
                     : "text-white/60",
                 )}
@@ -104,14 +107,14 @@ function NavbarComponent() {
           </Link>
 
           {/* Desktop Navigation */}
-          <DesktopMenu scrolled={scrolled} />
+          <DesktopMenu scrolled={solid} />
 
           {/* Right Actions */}
           <div className="flex items-center gap-2">
             {/* Desktop action buttons */}
             <div className="hidden items-center gap-2 lg:flex">
               {NAV_ACTIONS.map((action) => (
-                <NavButton key={action.id} action={action} scrolled={scrolled} />
+                <NavButton key={action.id} action={action} scrolled={solid} />
               ))}
             </div>
 
@@ -121,7 +124,7 @@ function NavbarComponent() {
                 <NavButton
                   key={action.id}
                   action={action}
-                  scrolled={scrolled}
+                  scrolled={solid}
                   compact
                 />
               ))}
@@ -135,7 +138,7 @@ function NavbarComponent() {
               aria-expanded={mobileOpen}
               className={cn(
                 "flex h-10 w-10 items-center justify-center rounded-xl transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400 lg:hidden",
-                scrolled
+                solid
                   ? "text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10"
                   : "text-white hover:bg-white/15",
               )}

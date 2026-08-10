@@ -31,7 +31,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "Too many requests." }, { status: 429 });
     }
 
-    const parsed = flightSearchSchema.safeParse(await request.json());
+    const parsed = flightSearchSchema.safeParse(await request.json().catch(() => null));
     if (!parsed.success || parsed.data.revalidate) {
       return NextResponse.json(
         { message: "Invalid flight search.", errors: parsed.success ? undefined : parsed.error.flatten() },

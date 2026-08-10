@@ -30,13 +30,13 @@ export default function ContactPage() {
           <Card>
             <CardContent className="flex items-center gap-4 p-5">
               <MessageCircle className="h-5 w-5 text-primary" />
-              <p className="font-medium text-accent">WhatsApp: {company.whatsapp}</p>
+              <a href={`https://wa.me/${company.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noopener noreferrer" className="font-medium text-accent">WhatsApp: {company.whatsapp}</a>
             </CardContent>
           </Card>
-          <div className="flex min-h-72 items-center justify-center rounded-lg border bg-muted text-center text-slate-600">
+          <div className="flex min-h-40 items-center justify-center rounded-lg border bg-muted p-8 text-center text-slate-600">
             <div>
               <MapPin className="mx-auto mb-3 h-7 w-7 text-primary" />
-              Google Map placeholder
+              Remote support for {company.markets.join(", ")}
             </div>
           </div>
         </div>

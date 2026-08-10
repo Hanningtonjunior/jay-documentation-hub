@@ -20,6 +20,7 @@ export type AdminResource = {
   description: string;
   searchable: string[];
   status?: boolean;
+  statusField?: string;
   statusOptions?: string[];
   readOnly?: boolean;
   detailPath?: string;
@@ -55,6 +56,8 @@ export const adminResources: Record<string, AdminResource> = {
     description: "Review uploaded documents and set a verification status. Files are accessed only through authorized signed links.",
     searchable: ["document_type", "file_name", "verification_status"],
     status: true,
+    statusField: "verification_status",
+    statusOptions: ["UNVERIFIED", "VERIFIED", "REJECTED", "EXPIRED"],
     fields: [
       { key: "document_type", label: "Document Type", required: true },
       { key: "verification_status", label: "Verification Status", type: "status" },
@@ -68,6 +71,7 @@ export const adminResources: Record<string, AdminResource> = {
     description: "Review visa cases, assign staff and safely progress manual processing.",
     searchable: ["reference", "destination_country", "visa_type", "provider_reference"],
     status: true,
+    statusOptions: ["DRAFT", "AWAITING_DOCUMENTS", "READY_FOR_REVIEW", "SUBMITTED", "APPROVED", "REFUSED", "CANCELLED"],
     fields: [
       { key: "destination_country", label: "Destination", required: true },
       { key: "visa_type", label: "Visa Type" },
@@ -108,6 +112,7 @@ export const adminResources: Record<string, AdminResource> = {
     description: "Manual insurance assistance requests. Jay is not the insurer.",
     searchable: ["destination_country", "residence_country", "requested_coverage", "status"],
     status: true,
+    statusOptions: ["DRAFT", "QUOTE_REQUESTED", "QUOTED", "SELECTED", "ISSUED", "CANCELLED"],
     fields: [
       { key: "destination_country", label: "Destination", required: true },
       { key: "residence_country", label: "Residence Country" },
@@ -123,6 +128,7 @@ export const adminResources: Record<string, AdminResource> = {
     description: "Enter provider quotes received through approved manual provider channels.",
     searchable: ["provider_name", "plan_name", "status"],
     status: true,
+    statusOptions: ["AVAILABLE", "SELECTED", "EXPIRED", "DECLINED"],
     fields: [
       { key: "insurance_request_id", label: "Insurance Request ID", required: true },
       { key: "provider_name", label: "Licensed Provider", required: true },
@@ -155,10 +161,6 @@ export const adminResources: Record<string, AdminResource> = {
     { key: "slug", label: "Slug", required: true },
     { key: "description", label: "Description", type: "textarea", required: true },
     { key: "pricing", label: "Pricing" },
-
-    { key: "hero_image", label: "Hero Image", type: "image" },
-    { key: "banner_image", label: "Banner Image", type: "image" },
-    { key: "background_image", label: "Background Image", type: "image" },
 
     { key: "is_active", label: "Active", type: "boolean" }
   ]
@@ -247,19 +249,21 @@ export const adminResources: Record<string, AdminResource> = {
     title: "Blog Posts",
     description: "Manage Supabase-powered travel content.",
     searchable: ["title", "excerpt", "category", "content"],
+    status: true,
+    statusOptions: ["draft", "published"],
     fields: [
       { key: "title", label: "Title", required: true },
       { key: "slug", label: "Slug", required: true },
       { key: "excerpt", label: "Excerpt", type: "textarea", required: true },
       { key: "content", label: "Content", type: "textarea", required: true },
       { key: "category", label: "Category", required: true },
-      { key: "status", label: "Publish Status" }
+      { key: "status", label: "Publish Status", type: "status" }
     ]
   },
   testimonials: {
     table: "testimonials",
     title: "Testimonials",
-    description: "Manage social proof shown on public pages.",
+    description: "Store approved testimonial records for future publication.",
     searchable: ["name", "location", "quote"],
     fields: [
       { key: "name", label: "Name", required: true },
@@ -321,32 +325,4 @@ export const adminResources: Record<string, AdminResource> = {
       { key: "internal_notes", label: "Admin Notes", type: "textarea" }
     ]
   },
-  media: {
-  table: "media_library",
-  title: "Media Library",
-  description: "Upload and manage website images.",
-  searchable: ["title", "category"],
-  fields: [
-    {
-      key: "title",
-      label: "Title",
-      required: true
-    },
-    {
-      key: "image_url",
-      label: "Image",
-      type: "image",
-      required: true
-    },
-    {
-      key: "category",
-      label: "Category"
-    },
-    {
-      key: "is_active",
-      label: "Active",
-      type: "boolean"
-    }
-  ]
-  }
 };

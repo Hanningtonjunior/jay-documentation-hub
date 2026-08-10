@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminResources } from "@/lib/admin-resources";
+import { adminResources, leadStatuses } from "@/lib/admin-resources";
 import { requireAdmin } from "@/lib/auth";
 import { sendStatusUpdateEmail } from "@/lib/email";
 import { auditLog } from "@/lib/logging";
@@ -33,6 +33,12 @@ export async function PATCH(request: NextRequest, { params }: Params) {
     return NextResponse.json({ message: "Invalid payload." }, { status: 400 });
   }
   const payload = normalizePayload(body as Record<string, unknown>, config.fields.map((field) => field.key));
+  for (const field of config.fields.filter((item) => item.type === "status")) {
+    const value = payload[field.key];
+    if (value != null && !(config.statusOptions || leadStatuses).includes(String(value))) {
+      return NextResponse.json({ message: `Invalid ${field.label.toLowerCase()}.` }, { status: 400 });
+    }
+  }
   const supabase = createSupabaseAdminClient();
   const { data: previous } = await supabase.from(config.table).select("*").eq("id", id).maybeSingle();
   const { data, error } = await supabase.from(config.table).update(payload).eq("id", id).select("*").single();
@@ -60,8 +66,9 @@ export async function DELETE(request: NextRequest, { params }: Params) {
   if (config.readOnly) return NextResponse.json({ message: "This resource cannot be deleted." }, { status: 405 });
 
   const supabase = createSupabaseAdminClient();
-  const { error } = await supabase.from(config.table).delete().eq("id", id);
+  const { data, error } = await supabase.from(config.table).delete().eq("id", id).select("id").maybeSingle();
   if (error) return NextResponse.json({ message: error.message }, { status: 500 });
+  if (!data) return NextResponse.json({ message: "Record not found." }, { status: 404 });
 
   await auditLog({ actorId: user.id, action: "delete", entityTable: config.table, entityId: id });
   return NextResponse.json({ ok: true });
