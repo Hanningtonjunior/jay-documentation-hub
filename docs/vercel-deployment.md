@@ -8,6 +8,7 @@
 
 ```bash
 NEXT_PUBLIC_SITE_URL=https://your-domain.com
+TRUSTED_ORIGINS=https://your-staging-domain.vercel.app
 ```
 
 6. Deploy.

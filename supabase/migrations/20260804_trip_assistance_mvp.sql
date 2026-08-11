@@ -193,6 +193,15 @@ create table if not exists provider_integrations (
   updated_at timestamptz not null default now()
 );
 
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'insurance_requests_provider_integration_id_fkey') then
+    alter table insurance_requests add constraint insurance_requests_provider_integration_id_fkey foreign key (provider_integration_id) references provider_integrations(id) on delete set null;
+  end if;
+  if not exists (select 1 from pg_constraint where conname = 'case_events_insurance_request_id_fkey') then
+    alter table case_events add constraint case_events_insurance_request_id_fkey foreign key (insurance_request_id) references insurance_requests(id) on delete cascade;
+  end if;
+end $$;
+
 create index if not exists travellers_user_id_idx on travellers(user_id);
 create index if not exists trips_user_id_idx on trips(user_id);
 create index if not exists documents_trip_id_idx on documents(trip_id);
@@ -220,6 +229,18 @@ drop policy if exists "Authenticated admins manage documents" on documents;
 drop policy if exists "Users manage own documents" on documents;
 create policy "Users manage own documents" on documents for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
+drop policy if exists "Users manage own travellers" on travellers;
+drop policy if exists "Users manage own trips" on trips;
+drop policy if exists "Users view active verified visa rules" on visa_rules;
+drop policy if exists "Users view documents for visible rules" on visa_rule_documents;
+drop policy if exists "Users manage own visa applications" on visa_applications;
+drop policy if exists "Users view own visa checklists" on visa_application_documents;
+drop policy if exists "Users view own case actions" on case_actions;
+drop policy if exists "Users update own open case actions" on case_actions;
+drop policy if exists "Users view own visible case events" on case_events;
+drop policy if exists "Users manage own insurance requests" on insurance_requests;
+drop policy if exists "Users view own quotes" on insurance_quotes;
+drop policy if exists "Users view own policies" on insurance_policies;
 create policy "Users manage own travellers" on travellers for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "Users manage own trips" on trips for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
 create policy "Users view active verified visa rules" on visa_rules for select using (is_active and verified_at is not null);

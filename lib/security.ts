@@ -1,18 +1,31 @@
 import { NextRequest } from "next/server";
 
+function normalizedOrigin(value: string | undefined) {
+  if (!value) return null;
+  try {
+    const url = new URL(value.trim());
+    if (url.username || url.password || url.pathname !== "/" || url.search || url.hash) return null;
+    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+    return url.origin;
+  } catch {
+    return null;
+  }
+}
+
+function configuredOrigins() {
+  return new Set(
+    [process.env.NEXT_PUBLIC_SITE_URL, ...(process.env.TRUSTED_ORIGINS || "").split(","), "http://localhost:3000", "http://127.0.0.1:3000"]
+      .map(normalizedOrigin)
+      .filter((origin): origin is string => Boolean(origin))
+  );
+}
+
 export function hasValidOrigin(request: NextRequest) {
-  const origin = request.headers.get("origin");
+  const origin = normalizedOrigin(request.headers.get("origin") || undefined);
 
   // Browser mutation endpoints require an Origin. Provider webhooks are routed
   // separately and authenticate with their signed payload instead.
   if (!origin) return false;
-
-  // Production URL
-  const allowedOrigins = [
-    process.env.NEXT_PUBLIC_SITE_URL,
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-  ].filter(Boolean) as string[];
 
   // Allow local network IPs during development
   if (process.env.NODE_ENV === "development") {
@@ -25,5 +38,5 @@ export function hasValidOrigin(request: NextRequest) {
     }
   }
 
-  return allowedOrigins.includes(origin);
+  return configuredOrigins().has(origin);
 }
