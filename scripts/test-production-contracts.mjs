@@ -67,6 +67,49 @@ assert.match(read("app/api/service-requests/route.ts"), /getEntitlementSnapshot/
 assert.match(read("app/api/billing/checkout/route.ts"), /mode: "subscription"/);
 assert.match(read("app/api/billing/checkout/route.ts"), /stripe_price_monthly_id/);
 assert.doesNotMatch(read("supabase/seed.sql"), /demo@example\.com|advisor@example\.com|Miriam A\.|Abdullah K\.|Sarah N\./);
+const middleware = read("middleware.ts");
+for (const prefix of [
+  "/api/admin/",
+  "/api/billing/",
+  "/api/bookings/",
+  "/api/portal/",
+  "/api/payments/checkout",
+  "/api/service-requests",
+]) {
+  assert.ok(middleware.includes(`"${prefix}"`), `Protected API matcher missing: ${prefix}`);
+}
+assert.match(middleware, /apiError\("Authentication required\."\s*,\s*401\)/);
+assert.match(middleware, /apiError\("Administrator permission required\."\s*,\s*403\)/);
+const hubStaging = loadTypeScriptModule("lib/hub-staging-environment.ts");
+const projectRef = "abcdefghijklmnopqrst";
+const unsignedJwt = (payload) => [
+  Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString("base64url"),
+  Buffer.from(JSON.stringify(payload)).toString("base64url"),
+  "test-signature",
+].join(".");
+const validStagingEnvironment = {
+  DEPLOYMENT_ENV: "staging",
+  EXPECTED_HUB_SUPABASE_PROJECT_REF: projectRef,
+  HUB_STAGING_DATABASE_URL: `postgresql://postgres.${projectRef}:password@aws-0-region.pooler.supabase.com:6543/postgres`,
+  NEXT_PUBLIC_SITE_URL: "https://hub-staging.example.test",
+  TRUSTED_ORIGINS: "https://hub-staging.example.test",
+  NEXT_PUBLIC_SUPABASE_URL: `https://${projectRef}.supabase.co`,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: unsignedJwt({ ref: projectRef, role: "anon" }),
+  SUPABASE_SERVICE_ROLE_KEY: unsignedJwt({ ref: projectRef, role: "service_role" }),
+  STRIPE_SECRET_KEY: "sk_test_placeholder",
+  NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY: "pk_test_placeholder",
+  STRIPE_WEBHOOK_SECRET: "whsec_placeholder",
+  DUFFEL_ACCESS_TOKEN: "duffel_test_placeholder",
+};
+assert.equal(hubStaging.validateHubStagingEnvironment(validStagingEnvironment).ready, true);
+assert.equal(hubStaging.validateHubStagingEnvironment({
+  ...validStagingEnvironment,
+  STRIPE_SECRET_KEY: "sk_live_forbidden",
+}).ready, false);
+assert.equal(hubStaging.validateHubStagingEnvironment({
+  ...validStagingEnvironment,
+  EXPECTED_HUB_SUPABASE_PROJECT_REF: "differentprojectrefxx",
+}).ready, false);
 
 console.log(JSON.stringify({
   serviceCmsContract: "passed",
@@ -75,5 +118,7 @@ console.log(JSON.stringify({
   stripeLifecycleCoverage: "passed",
   flightMoney: "passed",
   serverEntitlementEnforcement: "passed",
+  protectedApiAuthentication: "passed",
+  failClosedStagingGuard: "passed",
   productionFixtureRemoval: "passed",
 }, null, 2));

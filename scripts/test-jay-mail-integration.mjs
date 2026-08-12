@@ -215,13 +215,20 @@ assert.match(
   /retired Jay Mail project/,
 );
 assert.equal(environmentModule.validateHubJayMailEnvironment({}).ready, false);
-assert.equal(environmentModule.validateHubJayMailEnvironment({
+const completeHubEnvironment = {
   JAY_MAIL_API_URL: "https://mail.example.test",
   JAY_MAIL_API_KEY: "test-key",
-  JAY_MAIL_TEMPLATE_FLIGHT_BOOKED: "101",
-  JAY_MAIL_TEMPLATE_PAYMENT_RECEIVED: "102",
-  JAY_MAIL_TEMPLATE_INVOICE_CREATED: "103",
-}).ready, true);
+};
+for (const [index, environmentVariable] of Object.values(
+  templateModule.JAY_MAIL_TEMPLATE_ENV,
+).entries()) {
+  completeHubEnvironment[environmentVariable] = String(101 + index);
+}
+assert.equal(environmentModule.validateHubJayMailEnvironment(completeHubEnvironment).ready, true);
+assert.equal(environmentModule.validateHubJayMailEnvironment({
+  ...completeHubEnvironment,
+  JAY_MAIL_TEMPLATE_SERVICE_REQUESTED: "",
+}).ready, false);
 const templateEnvironment = {};
 for (const [index, environmentVariable] of Object.values(
   templateModule.JAY_MAIL_TEMPLATE_ENV,

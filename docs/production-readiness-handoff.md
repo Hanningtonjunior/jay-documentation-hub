@@ -1,8 +1,26 @@
 # Production readiness handoff
 
-Date: 2026-08-12
+Date: 2026-08-13
 
-The checked-in migrations are verified by static contracts but remain unapplied to the currently configured hosted Supabase project; a read-only probe confirms the new columns/tables are absent. Apply to an explicitly isolated staging project in the deployment sequence below.
+Checkpoint `d1b86fc98901ce6ea276883bf62850973da10fde` contains the launch-critical implementation. Subsequent staging-hardening changes require all Jay Mail template IDs, add a fail-closed Hub staging validator, and protect API namespaces at middleware level.
+
+The configured Hub project is `nseiawwdmvpehmhbbjmf`, but it was not mutated because available evidence does not prove it is isolated staging. The service-role JWT matches the URL project ref, but no environment/project pin or migration database URL exists and the project has six Auth users whose addresses were not clearly synthetic. Read-only probes confirm both checked-in migrations are absent: `42703` for the new service/document columns and `PGRST205` for `plans`, `subscriptions`, and `service_requests`; the legacy service table is empty.
+
+Provider evidence: both Stripe keys classify as test mode; a Stripe test API read found zero active recurring prices; Duffel returned a real offer with `liveMode:false`. No payment, airline order, email, deployment, migration, webhook replay, or scanner-status mutation was performed.
+
+## 2026-08-13 verification evidence
+
+- `npm run typecheck` — pass.
+- `npm run lint` — pass.
+- `npm test` — pass: 9 origin cases, Jay Mail provider/idempotency cases with zero real calls, production schema/security contracts including protected API auth and the staging guard.
+- `npm run audit:functionality` — pass: 34 pages, 35 API routes, 197 source files.
+- `npm run build` — pass: optimized Next.js production build and 44 generated static pages.
+- `npm start -- -p 3107` plus `npm run audit:browser` — pass: 20 public pages, auth redirects, desktop actions and mobile navigation.
+- Negative production-smoke requests — unauthenticated account/documents/download/admin/billing returned `401`; invalid Stripe signature returned `400`. Health returned expected `503` because Jay Mail and document scanning are not configured.
+- `npm audit --omit=dev --audit-level=high` and full `npm audit --audit-level=high` — zero vulnerabilities across 880 resolved dependencies.
+- `npm run test:duffel-search` — pass in test mode; no order created.
+- `npm run validate:hub-staging -- --env=.env.local` — correctly blocked on exact staging identity/connection/origin values while reporting Stripe and Duffel test mode.
+- `npm run validate:jay-mail-staging -- --hub-env=.env.local` — correctly blocked and listed all Hub template/API variables plus the four Jay Mail service values.
 
 ## Implemented by system
 
@@ -18,16 +36,18 @@ The checked-in migrations are verified by static contracts but remain unapplied 
 
 ## Safe deployment order
 
-1. Create an isolated backup/snapshot and verify rollback access.
-2. Apply existing migrations in chronological order, then `20260812_01_service_cms.sql` and `20260812_02_premium_managed_services.sql` to staging.
-3. Verify constraints, RLS policies, functions, triggers and the idempotent catalog; do not run production seed fixtures.
-4. Configure staging environment values from `.env.example`, using test-mode Stripe/Duffel and exact staging origins.
-5. Configure the separate Jay Mail staging project and pass `npm run validate:jay-mail-staging`.
-6. Configure the document malware scanner; verify pending, clean and rejected paths.
-7. Run `npm ci`, TypeScript, lint, tests, build, security audit, production-start/browser smoke and the single controlled acceptance transaction.
-8. Obtain owner/counsel approval for legal content, pricing, fees, retention, provider disclosures and plan configuration.
-9. Promote the same migrations/build to production, configure live credentials only in the production secret store, then run the post-deployment checklist without a live charge/order.
-10. Monitor health, Stripe/Jay Mail/provider failures, reconciliation, rate limits and backups; keep the rollback window open.
+1. Populate the exact staging variables in `docs/external-blockers.md`; run `npm run validate:hub-staging -- --env=.env.staging` and require `ready:true`.
+2. Create an isolated backup/snapshot and verify rollback access.
+3. Using only `HUB_STAGING_DATABASE_URL`, apply existing migrations in chronological order, then `20260812_01_service_cms.sql` and `20260812_02_premium_managed_services.sql` to staging.
+4. Verify constraints, RLS policies, functions, triggers and the idempotent ten-service catalog; do not run production seed fixtures.
+5. Configure staging environment values from `.env.example`, using test-mode Stripe/Duffel and exact staging origins.
+6. Configure the separate Jay Mail staging project `hzowvbtgzukqlmazvtlm` and pass `npm run validate:jay-mail-staging` with every template ID.
+7. Obtain owner prices/currency, create recurring Stripe test prices, and map them to the matching plan rows.
+8. Implement/configure the approved document scanner and verify real pending, clean, rejected and failed paths. Never mark an unscanned file clean.
+9. Redeploy staging, rerun all local/negative/security gates, then execute exactly one labelled test customer/payment/Duffel order.
+10. Replay the captured signed Stripe webhook and retry the same Jay Mail event; prove one payment, order, booking, invoice and email/idempotency record by durable provider keys.
+11. Obtain owner/counsel approval for legal content, pricing, fees, retention, provider disclosures and plan configuration.
+12. Promote the same migrations/build to production only after the staging completion matrix has no launch blocker; never use this run's test transaction as production evidence.
 
 ## Rollback / recovery
 
