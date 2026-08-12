@@ -13,6 +13,7 @@ export const JAY_MAIL_TEMPLATE_ENV = {
   "contact.requested": "JAY_MAIL_TEMPLATE_CONTACT_REQUESTED",
   "status.updated": "JAY_MAIL_TEMPLATE_STATUS_UPDATED",
   "invoice.created": "JAY_MAIL_TEMPLATE_INVOICE_CREATED",
+  "service.requested": "JAY_MAIL_TEMPLATE_SERVICE_REQUESTED",
 } as const;
 
 export type JayMailTemplateEvent = keyof typeof JAY_MAIL_TEMPLATE_ENV;

@@ -48,7 +48,7 @@ Supported file types:
 - PNG
 - WebP
 
-Default max upload size is 10 MB. Downloads use signed URLs and all uploads/downloads are written to `audit_logs`.
+Default max upload size is 10 MB. Uploads are signature-checked and quarantined until an external malware scanner marks them `clean`. Clean downloads use 60-second signed URLs and all uploads/downloads are written to `audit_logs`.
 
 ## Duffel
 
@@ -58,7 +58,7 @@ Set:
 DUFFEL_ACCESS_TOKEN=
 ```
 
-Without a token, `/flights/search` returns a demo offer so the UI remains testable. With a token, the server calls Duffel Offers and Orders APIs and stores quotes/offers/orders in Supabase.
+Without a token, `/flights/search` returns an honest configuration error and offers a managed flight request. With a test-mode token, the server calls Duffel Offers and Orders APIs and stores quotes/offers/orders in Supabase. Production-facing demo offers are never generated.
 
 ## Analytics
 

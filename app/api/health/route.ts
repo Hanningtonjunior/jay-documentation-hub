@@ -33,6 +33,7 @@ export async function GET() {
         stripe: Boolean(process.env.STRIPE_SECRET_KEY && process.env.STRIPE_WEBHOOK_SECRET),
         duffel: Boolean(process.env.DUFFEL_ACCESS_TOKEN),
         jayMail,
+        documentScanner: Boolean(process.env.DOCUMENT_MALWARE_SCANNER),
       },
       timestamp: new Date().toISOString(),
     },

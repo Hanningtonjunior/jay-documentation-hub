@@ -99,6 +99,12 @@ export type JayMailEventVariables = {
     currency: string;
     checkoutUrl?: string | null;
   };
+  "service.requested": {
+    requestId: string;
+    reference: string;
+    serviceName: string;
+    customerName: string;
+  };
 };
 
 export type JayMailEvent = keyof JayMailEventVariables;
@@ -149,6 +155,7 @@ const SUPPORT_REPLY_EVENTS = new Set<JayMailEvent>([
   "contact.requested",
   "status.updated",
   "invoice.created",
+  "service.requested",
 ]);
 
 function stableSegment(value: string) {
@@ -196,6 +203,8 @@ export const jayMailIdempotency = {
     stableKey("status", resource, recordId, status),
   invoiceCreated: (invoiceId: string) =>
     stableKey("invoice", invoiceId, "created"),
+  serviceRequested: (requestId: string) =>
+    stableKey("service-request", requestId, "created"),
 } as const;
 
 function configuredSupportReplyTo(event: JayMailEvent) {

@@ -44,6 +44,9 @@ See `docs/phase2-setup.md` and `docs/test-plan.md` for the production hardening,
 
 ## Production Readiness
 
+- `docs/completion-matrix.md`
+- `docs/production-readiness-handoff.md`
+- `docs/external-blockers.md`
 - `docs/database-backups.md`
 - `docs/performance-readiness.md`
 - `docs/launch-checklist.md`

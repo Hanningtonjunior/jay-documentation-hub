@@ -1,8 +1,10 @@
 import {
   BriefcaseBusiness,
-  Building2,
+  Car,
   FileCheck2,
+  FileText,
   Hotel,
+  Languages,
   Plane,
   ShieldCheck,
   Stamp,
@@ -11,11 +13,18 @@ import {
 
 export const serviceIcons = {
   "flight-booking": Plane,
+  flights: Plane,
   "visa-assistance": Stamp,
   "travel-insurance": ShieldCheck,
   "hotel-reservations": Hotel,
-  "airport-transfers": Building2,
   "document-processing": FileCheck2,
+  "documentation-support": FileCheck2,
+  "cv-resume-cover-letters": FileText,
+  translations: Languages,
+  consultations: Users,
+  hotels: Hotel,
+  "residency-immigration-guidance": BriefcaseBusiness,
+  "airport-transfers": Car,
   "residency-guidance": BriefcaseBusiness,
   "travel-consultations": Users,
 } as const;

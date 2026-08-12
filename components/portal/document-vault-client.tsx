@@ -11,6 +11,8 @@ type DocumentRow = {
   file_size: number;
   expiry_date: string | null;
   verification_status: string;
+  malware_scan_status: string;
+  retention_until: string | null;
   created_at: string;
 };
 
@@ -53,7 +55,7 @@ export function DocumentVaultClient() {
       });
       const json = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(json.message || "Upload failed.");
-      setMessage("Document uploaded securely.");
+      setMessage("Document uploaded to quarantine. It becomes downloadable after malware review marks it clean.");
       formElement.reset();
       await load();
     } catch (error) {
@@ -106,9 +108,9 @@ export function DocumentVaultClient() {
             <div>
               <p className="font-semibold text-accent">{doc.document_type}</p>
               <p className="text-sm text-slate-600">{doc.file_name} · {(doc.file_size / 1024).toFixed(1)} KB</p>
-              <p className="text-xs text-slate-500">{doc.verification_status.replaceAll("_", " ")}{doc.expiry_date ? ` · Expires ${doc.expiry_date}` : ""}</p>
+              <p className="text-xs text-slate-500">Document: {doc.verification_status.replaceAll("_", " ")} · Security: {doc.malware_scan_status.replaceAll("_", " ")}{doc.expiry_date ? ` · Expires ${doc.expiry_date}` : ""}{doc.retention_until ? ` · Review retention by ${doc.retention_until}` : ""}</p>
             </div>
-            <Button type="button" variant="outline" disabled={downloadingId === doc.id} onClick={() => download(doc.id)}>{downloadingId === doc.id ? "Preparing..." : "Download"}</Button>
+            <Button type="button" variant="outline" disabled={downloadingId === doc.id || doc.malware_scan_status !== "clean"} onClick={() => download(doc.id)}>{doc.malware_scan_status !== "clean" ? "Quarantined" : downloadingId === doc.id ? "Preparing..." : "Download"}</Button>
           </div>
         ))}
         {loading ? <p className="p-4 text-sm text-slate-600">Loading documents...</p> : null}

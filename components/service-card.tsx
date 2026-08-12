@@ -7,6 +7,9 @@ type Service = {
   title: string;
   description: string;
   pricing: string;
+  turnaround?: string | null;
+  ctaHref?: string;
+  ctaLabel?: string;
   icon: ComponentType<{ className?: string }>;
 };
 
@@ -23,11 +26,12 @@ export function ServiceCard({ service, detailed = false }: { service: Service; d
       </CardHeader>
       <CardContent>
         <p className="text-sm leading-6 text-slate-600">{service.description}</p>
+        {service.turnaround ? <p className="mt-3 text-xs font-medium text-slate-500">Typical turnaround: {service.turnaround}</p> : null}
         {detailed ? (
           <div className="mt-5 flex items-center justify-between gap-4">
             <span className="text-sm font-semibold text-accent">{service.pricing}</span>
             <Button asChild size="sm">
-              <Link href="/contact">Inquire</Link>
+              <Link href={service.ctaHref || "/contact"}>{service.ctaLabel || "Inquire"}</Link>
             </Button>
           </div>
         ) : null}

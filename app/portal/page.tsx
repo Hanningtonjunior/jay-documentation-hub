@@ -19,7 +19,7 @@ async function getRows(table: string, userId: string) {
 export default async function PortalPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/portal/login");
-  const [flights, visas, consultations, hotels, advisorLeads, invoices, trips, visaApplications, insurance, flightBookings] = await Promise.all([
+  const [flights, visas, consultations, hotels, advisorLeads, invoices, trips, visaApplications, insurance, flightBookings, serviceRequests, subscriptions, notifications] = await Promise.all([
     getRows("flight_requests", user.id),
     getRows("visa_requests", user.id),
     getRows("consultations", user.id),
@@ -29,7 +29,10 @@ export default async function PortalPage() {
     getRows("trips", user.id),
     getRows("visa_applications", user.id),
     getRows("insurance_requests", user.id),
-    getRows("flight_bookings", user.id)
+    getRows("flight_bookings", user.id),
+    getRows("service_requests", user.id),
+    getRows("subscriptions", user.id),
+    getRows("notifications", user.id),
   ]);
 
   const requestGroups = [
@@ -41,6 +44,7 @@ export default async function PortalPage() {
     ["Consultations", consultations],
     ["Hotel Requests", hotels],
     ["Advisor Requests", advisorLeads]
+    , ["Managed Services", serviceRequests]
   ];
 
   return (
@@ -48,8 +52,8 @@ export default async function PortalPage() {
       <div className="mx-auto max-w-7xl">
         <Badge>Client Portal</Badge>
         <h1 className="mt-4 text-3xl font-bold text-accent">Welcome, {user.email}</h1>
-        <p className="mt-2 text-slate-600">Track requests, invoices and secure documents.</p>
-        <Button asChild className="mt-5"><Link href="/start-my-trip">Start My Trip</Link></Button>
+        <p className="mt-2 text-slate-600">Track requests, invoices, billing, notifications and secure documents.</p>
+        <div className="mt-5 flex flex-wrap gap-3"><Button asChild><Link href="/start-my-trip">Start My Trip</Link></Button><Button asChild variant="outline"><Link href="/portal/billing">Billing & Plan</Link></Button><Button asChild variant="outline"><Link href="/services">Request a Service</Link></Button><Button asChild variant="outline"><Link href="/portal/account">Account & Privacy</Link></Button></div>
         <div className="mt-8 grid gap-6 lg:grid-cols-2">
           <Card>
             <CardHeader className="flex flex-row items-center justify-between">
@@ -70,6 +74,8 @@ export default async function PortalPage() {
               )) : <p className="text-sm text-slate-600">No flight bookings yet.</p>}
             </CardContent>
           </Card>
+          <Card><CardHeader><CardTitle>Subscription</CardTitle></CardHeader><CardContent>{subscriptions.length ? subscriptions.map((subscription: Record<string, unknown>) => <div key={String(subscription.id)}><p className="font-medium">{String(subscription.status).replaceAll("_", " ")}</p><p className="text-sm text-slate-600">{subscription.current_period_end ? `Period ends ${new Date(String(subscription.current_period_end)).toLocaleDateString()}` : "Plan access is managed by your account role."}</p></div>) : <p className="text-sm text-slate-600">Free plan · <Link className="text-primary underline" href="/pricing">Compare upgrades</Link></p>}</CardContent></Card>
+          <Card><CardHeader><CardTitle>Notifications</CardTitle></CardHeader><CardContent>{notifications.length ? notifications.map((notification: Record<string, unknown>) => <div key={String(notification.id)} className="border-b py-3 last:border-0"><p className="font-medium">{String(notification.title)}</p><p className="text-sm text-slate-600">{String(notification.message)}</p></div>) : <p className="text-sm text-slate-600">No notifications yet.</p>}</CardContent></Card>
           {requestGroups.map(([title, rows]) => (
             <Card key={String(title)}>
               <CardHeader>

@@ -42,7 +42,22 @@ export async function requireUser() {
   return user;
 }
 
-export async function requireAdmin() {
+export async function requireActiveUser() {
+  const user = await requireUser();
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) throw new Error("Account authorization is not configured.");
+  const { data, error } = await createSupabaseAdminClient()
+    .from("profiles")
+    .select("status, suspended_at")
+    .eq("id", user.id)
+    .maybeSingle();
+  if (error) throw new Error("Unable to verify account status.");
+  if (data?.status === "suspended" || data?.status === "disabled" || data?.suspended_at) {
+    throw new Error("Account suspended");
+  }
+  return user;
+}
+
+export async function requireRole(roles: Array<"staff" | "agent" | "admin" | "owner">) {
   const user = await requireUser();
   if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
     throw new Error("Admin authorization is not configured.");
@@ -50,8 +65,16 @@ export async function requireAdmin() {
 
   const supabase = createSupabaseAdminClient();
   const { data } = await supabase.from("profiles").select("role").eq("id", user.id).maybeSingle();
-  if (!data?.role || !["admin", "owner"].includes(data.role)) {
+  if (!data?.role || !roles.includes(data.role)) {
     throw new Error("Forbidden");
   }
   return user;
+}
+
+export async function requireAdmin() {
+  return requireRole(["admin", "owner"]);
+}
+
+export async function requireOperator() {
+  return requireRole(["staff", "agent", "admin", "owner"]);
 }

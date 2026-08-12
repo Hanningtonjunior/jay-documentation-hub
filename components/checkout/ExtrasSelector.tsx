@@ -7,6 +7,8 @@ type AirlineService = {
   type?: string;
   total_amount?: string;
   total_currency?: string;
+  passenger_id?: string;
+  metadata?: { type?: string; designator?: string };
 };
 
 function isService(value: unknown): value is AirlineService {
@@ -18,6 +20,7 @@ export default function ExtrasSelector() {
   const [seatMapCount, setSeatMapCount] = useState(0);
   const [services, setServices] = useState<AirlineService[]>([]);
   const [message, setMessage] = useState("");
+  const [selected, setSelected] = useState<string[]>([]);
 
   useEffect(() => {
     async function load() {
@@ -38,6 +41,10 @@ export default function ExtrasSelector() {
         setServices(Array.isArray(serviceData.services) ? serviceData.services.filter(isService) : []);
         setSeatMapCount(Array.isArray(seatData.seatMaps) ? seatData.seatMaps.length : 0);
         if (!serviceResponse.ok && serviceData.message) setMessage(serviceData.message);
+        try {
+          const stored: unknown = JSON.parse(sessionStorage.getItem("selectedAirlineServiceIds") || "[]");
+          if (Array.isArray(stored)) setSelected(stored.filter((id): id is string => typeof id === "string"));
+        } catch { sessionStorage.removeItem("selectedAirlineServiceIds"); }
       } catch {
         setMessage("Airline extras are currently unavailable. This does not block booking.");
       } finally {
@@ -46,6 +53,15 @@ export default function ExtrasSelector() {
     }
     void load();
   }, []);
+
+  function toggle(id: string) {
+    setSelected((current) => {
+      const next = current.includes(id) ? current.filter((value) => value !== id) : [...current, id];
+      sessionStorage.setItem("selectedAirlineServiceIds", JSON.stringify(next));
+      window.dispatchEvent(new Event("airline-services-updated"));
+      return next;
+    });
+  }
 
   return (
     <div className="rounded-2xl bg-white p-6 shadow-lg">
@@ -57,17 +73,18 @@ export default function ExtrasSelector() {
         <div className="space-y-3">
           <p className="text-sm text-slate-600">These are the only optional services currently returned by Duffel for this offer.</p>
           {services.map((service) => (
-            <div key={service.id} className="flex items-center justify-between rounded-xl border p-4">
+            <label key={service.id} className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border p-4">
+              <input type="checkbox" checked={selected.includes(service.id)} onChange={() => toggle(service.id)} aria-label={`Select ${(service.type || "airline service").replaceAll("_", " ")}`} />
               <div>
-                <p className="font-semibold capitalize">{(service.type || "airline service").replaceAll("_", " ")}</p>
-                <p className="text-xs text-slate-500">{service.id}</p>
+                <p className="font-semibold capitalize">{service.metadata?.designator ? `Seat ${service.metadata.designator}` : (service.type || service.metadata?.type || "airline service").replaceAll("_", " ")}</p>
+                {service.passenger_id ? <p className="text-xs text-slate-500">For passenger {service.passenger_id}</p> : null}
               </div>
               <p className="font-semibold">
                 {service.total_amount ? `${service.total_currency || ""} ${service.total_amount}` : "Price from airline"}
               </p>
-            </div>
+            </label>
           ))}
-          <p className="text-xs text-slate-500">Optional services are shown for transparency and are not added unless a supported selection step confirms them.</p>
+          <p className="text-xs text-slate-500">Only selected services are revalidated, charged and sent to Duffel with the order. Availability can change before payment.</p>
         </div>
       ) : null}
 

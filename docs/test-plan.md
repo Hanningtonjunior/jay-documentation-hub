@@ -28,13 +28,14 @@ npm run build
 - Login at `/portal/login`.
 - Upload supported document under 10 MB.
 - Attempt unsupported file type and verify rejection.
-- Download a document and verify signed URL works.
+- Verify uploads are quarantined with `malware_scan_status=pending`.
+- After the configured malware scanner marks a test file `clean`, download it and verify the 60-second signed URL works.
 - Confirm `audit_logs` records upload/download.
 
 ## Flights
 
 - Search one-way and round-trip routes.
-- Verify demo mode without `DUFFEL_ACCESS_TOKEN`.
+- Remove `DUFFEL_ACCESS_TOKEN` and verify flight search fails honestly without returning fabricated offers.
 - Add Duffel token and verify live offers are stored in `duffel_quotes` and `duffel_offers`.
 - Create a test order and verify `duffel_orders`.
 

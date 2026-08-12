@@ -10,7 +10,8 @@ export type AdminField = {
   | "status"
   | "tags"
   | "email"
-  | "image";
+  | "image"
+  | "json";
   required?: boolean;
 };
 
@@ -23,6 +24,7 @@ export type AdminResource = {
   statusField?: string;
   statusOptions?: string[];
   readOnly?: boolean;
+  archiveInsteadOfDelete?: boolean;
   detailPath?: string;
   fields: AdminField[];
 };
@@ -30,6 +32,88 @@ export type AdminResource = {
 export const leadStatuses = ["New", "Contacted", "Qualified", "Converted", "Closed"];
 
 export const adminResources: Record<string, AdminResource> = {
+  plans: {
+    table: "plans",
+    title: "Plans & Entitlements",
+    description: "Configure plan pricing, Stripe price references, features, limits and grace periods. Secrets never belong here.",
+    searchable: ["code", "name", "description", "audience", "status"],
+    status: true,
+    statusOptions: ["draft", "active", "archived"],
+    archiveInsteadOfDelete: true,
+    fields: [
+      { key: "code", label: "Code", required: true },
+      { key: "name", label: "Name", required: true },
+      { key: "description", label: "Description", type: "textarea", required: true },
+      { key: "audience", label: "Audience", required: true },
+      { key: "status", label: "Status", type: "status" },
+      { key: "price_monthly", label: "Monthly Price", type: "number" },
+      { key: "price_yearly", label: "Annual Price", type: "number" },
+      { key: "currency", label: "Currency", required: true },
+      { key: "stripe_price_monthly_id", label: "Stripe Monthly Price ID" },
+      { key: "stripe_price_yearly_id", label: "Stripe Annual Price ID" },
+      { key: "features", label: "Features JSON", type: "json", required: true },
+      { key: "limits", label: "Limits JSON", type: "json", required: true },
+      { key: "grace_period_days", label: "Grace Period Days", type: "number" },
+      { key: "display_order", label: "Display Order", type: "number" },
+    ],
+  },
+  subscriptions: {
+    table: "subscriptions",
+    title: "Subscriptions",
+    description: "Reconcile Stripe subscription status, renewals, grace periods and cancellation state.",
+    searchable: ["stripe_customer_id", "stripe_subscription_id", "status", "billing_interval"],
+    status: true,
+    statusOptions: ["incomplete", "trialing", "active", "past_due", "grace", "paused", "cancelled", "unpaid", "expired"],
+    readOnly: true,
+    fields: [
+      { key: "user_id", label: "User ID" }, { key: "plan_id", label: "Plan ID" },
+      { key: "status", label: "Status" }, { key: "billing_interval", label: "Interval" },
+      { key: "current_period_end", label: "Period End" }, { key: "grace_ends_at", label: "Grace Ends" },
+      { key: "cancel_at_period_end", label: "Cancels at Period End", type: "boolean" },
+    ],
+  },
+  "service-requests": {
+    table: "service_requests",
+    title: "Managed Service Requests",
+    description: "Triage, quote, assign and complete managed travel and document services.",
+    searchable: ["reference", "service_slug", "customer_name", "customer_email", "status", "supplier_reference"],
+    status: true,
+    statusOptions: ["received", "triage", "awaiting_documents", "in_review", "quoted", "awaiting_payment", "paid", "assigned", "in_progress", "customer_review", "revision_requested", "completed", "cancelled", "declined"],
+    fields: [
+      { key: "service_slug", label: "Service", required: true },
+      { key: "customer_name", label: "Customer", required: true },
+      { key: "customer_email", label: "Email", type: "email", required: true },
+      { key: "customer_phone", label: "Phone" },
+      { key: "status", label: "Status", type: "status" },
+      { key: "priority", label: "Priority" },
+      { key: "intake", label: "Intake JSON", type: "json" },
+      { key: "customer_notes", label: "Customer-visible Notes", type: "textarea" },
+      { key: "internal_notes", label: "Internal Notes", type: "textarea" },
+      { key: "assigned_to", label: "Assigned Profile ID" },
+      { key: "supplier_name", label: "Supplier" },
+      { key: "supplier_reference", label: "Supplier Reference" },
+      { key: "supplier_terms", label: "Supplier Terms", type: "textarea" },
+      { key: "cancellation_terms", label: "Cancellation Terms", type: "textarea" },
+      { key: "quote_amount", label: "Quote Amount", type: "number" },
+      { key: "quote_currency", label: "Quote Currency" },
+      { key: "payment_status", label: "Payment Status" },
+      { key: "due_at", label: "Due At" },
+    ],
+  },
+  "booking-change-requests": {
+    table: "booking_change_requests",
+    title: "Cancellation & Refund Requests",
+    description: "Review customer requests, fare policies, provider references and refund amounts.",
+    searchable: ["request_type", "reason", "status", "provider_reference"],
+    status: true,
+    statusOptions: ["requested", "under_review", "provider_pending", "approved", "declined", "completed", "cancelled"],
+    fields: [
+      { key: "request_type", label: "Request Type" }, { key: "reason", label: "Reason", type: "textarea" },
+      { key: "status", label: "Status", type: "status" }, { key: "provider_reference", label: "Provider Reference" },
+      { key: "requested_amount", label: "Requested Amount", type: "number" }, { key: "approved_amount", label: "Approved Amount", type: "number" },
+      { key: "currency", label: "Currency" }, { key: "reviewed_by", label: "Reviewer Profile ID" },
+    ],
+  },
   "flight-bookings": {
     table: "flight_bookings",
     title: "Flight Bookings",
@@ -61,6 +145,8 @@ export const adminResources: Record<string, AdminResource> = {
     fields: [
       { key: "document_type", label: "Document Type", required: true },
       { key: "verification_status", label: "Verification Status", type: "status" },
+      { key: "malware_scan_status", label: "Malware Scan Status" },
+      { key: "retention_until", label: "Retention Until", type: "date" },
       { key: "expiry_date", label: "Expiry Date", type: "date" },
       { key: "notes", label: "Review Notes", type: "textarea" }
     ]
@@ -152,19 +238,34 @@ export const adminResources: Record<string, AdminResource> = {
     ]
   },
   services: {
-  table: "services",
-  title: "Services",
-  description: "Manage public service cards, pricing and active visibility.",
-  searchable: ["title", "description", "pricing"],
-  fields: [
-    { key: "title", label: "Title", required: true },
-    { key: "slug", label: "Slug", required: true },
-    { key: "description", label: "Description", type: "textarea", required: true },
-    { key: "pricing", label: "Pricing" },
-
-    { key: "is_active", label: "Active", type: "boolean" }
-  ]
-},
+    table: "services",
+    title: "Services",
+    description: "Draft, publish, order, unpublish or archive public service content and pricing.",
+    searchable: ["title", "slug", "summary", "description", "full_description"],
+    status: true,
+    statusOptions: ["draft", "published", "unpublished", "archived"],
+    archiveInsteadOfDelete: true,
+    fields: [
+      { key: "title", label: "Title", required: true },
+      { key: "slug", label: "Slug", required: true },
+      { key: "summary", label: "Summary", type: "textarea", required: true },
+      { key: "description", label: "Card Description", type: "textarea", required: true },
+      { key: "full_description", label: "Full Description", type: "textarea", required: true },
+      { key: "image_url", label: "Image URL", type: "image" },
+      { key: "icon_name", label: "Icon Name" },
+      { key: "price_mode", label: "Price Mode", required: true },
+      { key: "starting_price", label: "Starting Price", type: "number" },
+      { key: "currency", label: "Currency", required: true },
+      { key: "pricing", label: "Public Pricing Label" },
+      { key: "turnaround_time", label: "Turnaround Time" },
+      { key: "cta_label", label: "CTA Label", required: true },
+      { key: "cta_href", label: "CTA Link", required: true },
+      { key: "status", label: "Publication Status", type: "status" },
+      { key: "seo_title", label: "SEO Title" },
+      { key: "seo_description", label: "SEO Description", type: "textarea" },
+      { key: "display_order", label: "Display Order", type: "number" },
+    ],
+  },
   "flight-requests": {
     table: "flight_requests",
     title: "Flight Requests",

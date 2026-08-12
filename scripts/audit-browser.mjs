@@ -8,6 +8,7 @@ const publicRoutes = [
   "/flights/search", "/hotels", "/travel-advisor", "/about", "/contact", "/blog",
   "/portal/login", "/admin/login", "/admin/reset-password", "/privacy-policy",
   "/terms-of-service", "/cookie-policy", "/refund-policy",
+  "/pricing", "/portal/reset-password",
 ];
 
 const browser = await chromium.launch({ executablePath, headless: true, args: ["--disable-gpu", "--no-first-run"] });
@@ -39,6 +40,11 @@ try {
   assert.match(page.url(), /\/portal\/login/);
   await page.goto(`${baseUrl}/admin`, { waitUntil: "domcontentloaded", timeout: 120_000 });
   assert.match(page.url(), /\/admin\/login/);
+  await page.goto(`${baseUrl}/staff`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  assert.match(page.url(), /\/admin\/login/);
+  await page.goto(`${baseUrl}/services`, { waitUntil: "domcontentloaded", timeout: 120_000 });
+  const serviceState = await page.locator("body").innerText();
+  assert.ok(serviceState.includes("Contact the team") || serviceState.includes("Flights"), "Services page has neither published content nor its recoverable empty state");
   await page.goto(`${baseUrl}/start-my-trip`, { waitUntil: "domcontentloaded", timeout: 120_000 });
   assert.match(page.url(), /\/portal\/login\?next=%2Fstart-my-trip|\/portal\/login\?next=\/start-my-trip/);
 

@@ -4,6 +4,7 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function middleware(request: NextRequest) {
   const protectedRoute =
     request.nextUrl.pathname.startsWith("/admin") ||
+    request.nextUrl.pathname.startsWith("/staff") ||
     (request.nextUrl.pathname.startsWith("/portal") && request.nextUrl.pathname !== "/portal/login");
 
   if (!protectedRoute || request.nextUrl.pathname === "/admin/login") {
@@ -63,9 +64,16 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  if (request.nextUrl.pathname.startsWith("/staff")) {
+    const { data: profile } = await supabase.from("profiles").select("role, status, suspended_at").eq("id", user.id).maybeSingle();
+    if (!profile?.role || !["staff", "agent", "admin", "owner"].includes(profile.role) || profile.status === "suspended" || profile.status === "disabled" || profile.suspended_at) {
+      const url = request.nextUrl.clone(); url.pathname = "/portal"; return NextResponse.redirect(url);
+    }
+  }
+
   return response;
 }
 
 export const config = {
-  matcher: ["/admin/:path*", "/portal/:path*"]
+  matcher: ["/admin/:path*", "/portal/:path*", "/staff/:path*"]
 };

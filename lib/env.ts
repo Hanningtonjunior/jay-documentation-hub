@@ -22,6 +22,7 @@ const requiredServerEnvironment = [
   "JAY_MAIL_TEMPLATE_CONTACT_REQUESTED",
   "JAY_MAIL_TEMPLATE_STATUS_UPDATED",
   "JAY_MAIL_TEMPLATE_INVOICE_CREATED",
+  "JAY_MAIL_TEMPLATE_SERVICE_REQUESTED",
 ] as const;
 
 export function environmentStatus(environment: NodeJS.ProcessEnv = process.env) {

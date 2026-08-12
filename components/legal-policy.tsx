@@ -1,0 +1,5 @@
+import { company } from "@/lib/constants";
+
+export function LegalPolicy({ title, updated = "12 August 2026", children }: { title: string; updated?: string; children: React.ReactNode }) {
+  return <section className="mx-auto max-w-4xl px-4 py-16 sm:px-6 lg:px-8"><p className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900"><strong>Owner review draft:</strong> This operational policy is published for transparency but must be reviewed for Jay Documentation Hub’s final legal entity, address, governing law and consumer-law obligations before launch.</p><h1 className="mt-8 text-3xl font-bold text-accent">{title}</h1><p className="mt-2 text-sm text-slate-500">Last updated: {updated}</p><div className="mt-8 space-y-7 text-sm leading-7 text-slate-600">{children}<section><h2 className="text-lg font-bold text-accent">Questions and complaints</h2><p>Contact {company.email}. Include the relevant request, invoice or booking reference but never send payment-card details by email. We record complaints and respond through the appropriate support process.</p></section></div></section>;
+}

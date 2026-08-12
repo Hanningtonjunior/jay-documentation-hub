@@ -7,6 +7,8 @@ import { jayMailIdempotency, sendJayMailEvent } from "@/lib/jay-mail-events";
 import { auditLog } from "@/lib/logging";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { stripe } from "@/lib/stripe";
+import { reconcileStripeSubscription, reconcileSubscriptionCheckout } from "@/lib/stripe-subscriptions";
+import { stripeMinorAmount } from "@/lib/flight-bookings";
 
 function paymentIntentId(session: Stripe.Checkout.Session) {
   if (typeof session.payment_intent === "string") return session.payment_intent;
@@ -142,6 +144,52 @@ async function processLegacyPayment(session: Stripe.Checkout.Session) {
   }
 }
 
+async function updateUnpaidCheckout(session: Stripe.Checkout.Session, status: "failed" | "cancelled") {
+  const supabase = createSupabaseAdminClient();
+  const bookingId = session.metadata?.bookingId;
+  const invoiceId = session.metadata?.invoiceId;
+  if (bookingId) {
+    await supabase.from("flight_bookings").update({ status }).eq("id", bookingId)
+      .in("status", ["draft", "payment_pending", "payment_processing"]);
+  }
+  if (invoiceId) {
+    await supabase.from("invoices").update({ status: status === "cancelled" ? "void" : "payment_failed" }).eq("id", invoiceId)
+      .in("status", ["open", "payment_pending"]);
+  }
+}
+
+async function reconcileRefund(refund: Stripe.Refund) {
+  if (!stripe) throw new Error("Stripe is not configured.");
+  const intentId = typeof refund.payment_intent === "string" ? refund.payment_intent : refund.payment_intent?.id;
+  const chargeId = typeof refund.charge === "string" ? refund.charge : refund.charge?.id;
+  if (!intentId || !chargeId) return;
+  const charge = await stripe.charges.retrieve(chargeId, { expand: ["refunds"] });
+  const succeededMinor = charge.refunds?.data.filter((item) => item.status === "succeeded").reduce((sum, item) => sum + item.amount, 0) || 0;
+  const supabase = createSupabaseAdminClient();
+  const { data: payment } = await supabase.from("payments").select("id, invoice_id, flight_booking_id, amount, amount_minor, currency")
+    .eq("stripe_payment_intent_id", intentId).maybeSingle();
+  if (!payment) return;
+  const refunded = stripeMinorAmount(1, payment.currency) === 1 ? succeededMinor : succeededMinor / 100;
+  const full = succeededMinor >= Number(payment.amount_minor);
+  const status = full ? "refunded" : succeededMinor > 0 ? "partially_refunded" : "paid";
+  await Promise.all([
+    supabase.from("payments").update({ status, refunded_amount: refunded, reconciliation_status: "reconciled" }).eq("id", payment.id),
+    payment.invoice_id ? supabase.from("invoices").update({ status, refunded_amount: refunded, reconciliation_status: "reconciled" }).eq("id", payment.invoice_id) : Promise.resolve(),
+    payment.flight_booking_id ? supabase.from("flight_bookings").update({ status: full ? "refunded" : status, refund_status: status }).eq("id", payment.flight_booking_id) : Promise.resolve(),
+  ]);
+}
+
+async function reconcileDispute(dispute: Stripe.Dispute) {
+  const intentId = typeof dispute.payment_intent === "string" ? dispute.payment_intent : dispute.payment_intent?.id;
+  if (!intentId) return;
+  const supabase = createSupabaseAdminClient();
+  const reconciliation = dispute.status === "won" ? "reconciled" : dispute.status === "lost" ? "dispute_lost" : "disputed";
+  const { data: payment } = await supabase.from("payments").select("id, invoice_id").eq("stripe_payment_intent_id", intentId).maybeSingle();
+  if (!payment) return;
+  await supabase.from("payments").update({ reconciliation_status: reconciliation }).eq("id", payment.id);
+  if (payment.invoice_id) await supabase.from("invoices").update({ reconciliation_status: reconciliation }).eq("id", payment.invoice_id);
+}
+
 export async function handleStripeWebhook(request: NextRequest) {
   if (!stripe || !process.env.STRIPE_WEBHOOK_SECRET) {
     return NextResponse.json({ message: "Stripe webhook is not configured." }, { status: 503 });
@@ -162,30 +210,35 @@ export async function handleStripeWebhook(request: NextRequest) {
   }
 
   const supabase = createSupabaseAdminClient();
-  const { data: existingEvent } = await supabase
-    .from("stripe_webhook_events")
-    .select("status")
-    .eq("id", event.id)
-    .maybeSingle();
-  if (existingEvent?.status === "processed") {
-    return NextResponse.json({ received: true, duplicate: true });
-  }
-
-  await supabase.from("stripe_webhook_events").upsert(
-    { id: event.id, type: event.type, status: "processing", error: null },
-    { onConflict: "id" },
-  );
+  const { data: claimed, error: claimError } = await supabase.rpc("claim_stripe_webhook_event", {
+    p_event_id: event.id,
+    p_event_type: event.type,
+  });
+  if (claimError) throw new Error(`Unable to claim Stripe event: ${claimError.message}`);
+  if (!claimed) return NextResponse.json({ received: true, duplicate: true });
 
   try {
-    if (event.type === "checkout.session.completed") {
+    if (event.type === "checkout.session.completed" || event.type === "checkout.session.async_payment_succeeded") {
       const session = event.data.object;
-      if (session.payment_status === "paid") {
+      if (session.mode === "subscription") {
+        await reconcileSubscriptionCheckout(event, session);
+      } else if (session.payment_status === "paid") {
         if (session.metadata?.type === "flight_booking") {
           await processFlightPayment(event, session);
         } else {
           await processLegacyPayment(session);
         }
       }
+    } else if (event.type === "checkout.session.expired") {
+      await updateUnpaidCheckout(event.data.object, "cancelled");
+    } else if (event.type === "checkout.session.async_payment_failed") {
+      await updateUnpaidCheckout(event.data.object, "failed");
+    } else if (event.type === "customer.subscription.created" || event.type === "customer.subscription.updated" || event.type === "customer.subscription.deleted") {
+      await reconcileStripeSubscription(event.data.object, event.id);
+    } else if (event.type === "refund.created" || event.type === "refund.updated" || event.type === "refund.failed") {
+      await reconcileRefund(event.data.object);
+    } else if (event.type === "charge.dispute.created" || event.type === "charge.dispute.updated" || event.type === "charge.dispute.closed") {
+      await reconcileDispute(event.data.object);
     }
 
     await supabase

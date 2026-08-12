@@ -192,6 +192,36 @@ const timeoutClient = rawMailModule.createJayMailClient({
 assert.equal((await timeoutClient.send(baseRequest)).code, "timeout");
 
 const templateModule = loadTypeScriptModule("lib/jay-mail-templates.ts");
+const environmentModule = loadTypeScriptModule("lib/jay-mail-environment.ts");
+const correctProject = environmentModule.JAY_MAIL_STAGING_PROJECT_REF;
+const stagingServiceEnvironment = {
+  DATABASE_URL: `postgresql://postgres.${correctProject}:secret@aws-0-region.pooler.supabase.com:6543/postgres`,
+  NEXT_PUBLIC_SUPABASE_URL: `https://${correctProject}.supabase.co`,
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
+  SUPABASE_SERVICE_ROLE_KEY: "test-service-key",
+};
+assert.deepEqual(
+  environmentModule.validateJayMailStagingServiceEnvironment(stagingServiceEnvironment),
+  { ready: true, missing: [], errors: [], projectRef: correctProject },
+);
+const retiredEnvironment = {
+  ...stagingServiceEnvironment,
+  DATABASE_URL: `postgresql://postgres.${environmentModule.JAY_MAIL_RETIRED_PROJECT_REF}:secret@aws-0-region.pooler.supabase.com:6543/postgres`,
+  NEXT_PUBLIC_SUPABASE_URL: `https://${environmentModule.JAY_MAIL_RETIRED_PROJECT_REF}.supabase.co`,
+};
+assert.equal(environmentModule.validateJayMailStagingServiceEnvironment(retiredEnvironment).ready, false);
+assert.match(
+  environmentModule.validateJayMailStagingServiceEnvironment(retiredEnvironment).errors.join(" "),
+  /retired Jay Mail project/,
+);
+assert.equal(environmentModule.validateHubJayMailEnvironment({}).ready, false);
+assert.equal(environmentModule.validateHubJayMailEnvironment({
+  JAY_MAIL_API_URL: "https://mail.example.test",
+  JAY_MAIL_API_KEY: "test-key",
+  JAY_MAIL_TEMPLATE_FLIGHT_BOOKED: "101",
+  JAY_MAIL_TEMPLATE_PAYMENT_RECEIVED: "102",
+  JAY_MAIL_TEMPLATE_INVOICE_CREATED: "103",
+}).ready, true);
 const templateEnvironment = {};
 for (const [index, environmentVariable] of Object.values(
   templateModule.JAY_MAIL_TEMPLATE_ENV,
@@ -498,7 +528,7 @@ const compatibleResponses = new Map([
   ["app/api/visa-request/route.ts", "Visa request received."],
   ["app/api/hotels/route.ts", "Hotel inquiry received."],
   ["app/api/travel-advisor/route.ts", "Advisor inquiry received."],
-  ["app/api/portal/documents/route.ts", "NextResponse.json({ id: data.id })"],
+  ["app/api/portal/documents/route.ts", "NextResponse.json({ id: data.id, scanStatus: \"pending\" })"],
   ["lib/stripe-webhooks.ts", "NextResponse.json({ received: true })"],
   ["app/api/flights/orders/route.ts", "booking: publicBooking(result.booking)"],
   ["app/api/visa/applications/route.ts", "NextResponse.json({ data: application })"],
@@ -509,6 +539,7 @@ for (const [route, responseFragment] of compatibleResponses) {
 
 console.log(JSON.stringify({
   realTransactionalBody: "passed",
+  stagingProjectGuard: "passed",
   configuredTemplateSelection: "passed",
   durableIdempotencyKeys: "passed",
   replay200: "passed",

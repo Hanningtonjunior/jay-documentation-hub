@@ -30,6 +30,7 @@ export default function CheckoutSummary() {
   const [passengerCount, setPassengerCount] = useState(0);
   const [timeLeft, setTimeLeft] = useState("");
   const [isStartingPayment, setIsStartingPayment] = useState(false);
+  const [selectedServiceIds, setSelectedServiceIds] = useState<string[]>([]);
   const paymentInFlight = useRef(false);
 
   useEffect(() => {
@@ -43,6 +44,17 @@ export default function CheckoutSummary() {
     } catch {
       sessionStorage.removeItem("selectedOffer");
     }
+  }, []);
+
+  useEffect(() => {
+    function loadServices() {
+      try {
+        const stored: unknown = JSON.parse(sessionStorage.getItem("selectedAirlineServiceIds") || "[]");
+        setSelectedServiceIds(Array.isArray(stored) ? stored.filter((id): id is string => typeof id === "string") : []);
+      } catch { setSelectedServiceIds([]); }
+    }
+    loadServices(); window.addEventListener("airline-services-updated", loadServices); window.addEventListener("storage", loadServices);
+    return () => { window.removeEventListener("airline-services-updated", loadServices); window.removeEventListener("storage", loadServices); };
   }, []);
 
   useEffect(() => {
@@ -148,6 +160,7 @@ export default function CheckoutSummary() {
           checkoutAttemptId,
           offerId: offer.id,
           passengers,
+          serviceIds: selectedServiceIds,
         }),
       });
       const data = await readJson(response);
@@ -229,6 +242,7 @@ export default function CheckoutSummary() {
         <p className="text-xs leading-5 text-slate-500">
           Taxes and JAY&apos;s booking markup are included. Optional airline services are charged only when returned and selected through Duffel.
         </p>
+        {selectedServiceIds.length ? <p className="text-sm font-medium text-sky-700">{selectedServiceIds.length} airline service{selectedServiceIds.length === 1 ? "" : "s"} selected; final total is recalculated server-side before Stripe.</p> : null}
         <button
           onClick={continueToPayment}
           disabled={isStartingPayment || timeLeft === "Expired"}

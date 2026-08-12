@@ -13,6 +13,7 @@ type Row = Record<string, unknown> & { id?: string };
 function display(value: unknown) {
   if (Array.isArray(value)) return value.join(", ");
   if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (typeof value === "object" && value !== null) return JSON.stringify(value, null, 2);
   if (value == null) return "";
   return String(value);
 }
@@ -90,12 +91,13 @@ config.fields.forEach((field) => {
   }
 
   async function remove(id?: string) {
-    if (!id || !confirm("Delete this record?")) return;
+    const action = config.archiveInsteadOfDelete ? "Archive" : "Delete";
+    if (!id || !confirm(`${action} this record?`)) return;
     try {
       const response = await fetch(`/api/admin/${resourceKey}/${id}`, { method: "DELETE" });
       const json = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(json.message || "Delete failed.");
-      setMessage("Deleted successfully.");
+      setMessage(`${action}d successfully.`);
       await load();
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Delete failed.");
@@ -136,7 +138,7 @@ config.fields.forEach((field) => {
             return (
               <div key={field.key} className={field.type === "textarea" ? "md:col-span-2" : ""}>
                 <Label htmlFor={field.key}>{field.label}</Label>
-                {field.type === "textarea" ? (
+                {field.type === "textarea" || field.type === "json" ? (
                   <Textarea id={field.key} name={field.key} defaultValue={value} required={field.required} className="mt-2" />
                 ) : field.type === "status" ? (
                   <select id={field.key} name={field.key} defaultValue={value || config.statusOptions?.[0] || leadStatuses[0]} className="mt-2 h-11 w-full rounded-md border px-3 text-sm">
@@ -175,7 +177,7 @@ config.fields.forEach((field) => {
                 <td className="space-x-2 px-4 py-3">
                   {config.detailPath && row.id ? <Button asChild size="sm"><Link href={`${config.detailPath}/${row.id}`}>View</Link></Button> : null}
                   {!config.readOnly ? <Button type="button" size="sm" variant="outline" onClick={() => setEditing(row)}>Edit</Button> : null}
-                  {!config.readOnly ? <Button type="button" size="sm" variant="ghost" onClick={() => remove(row.id)}>Delete</Button> : null}
+                  {!config.readOnly ? <Button type="button" size="sm" variant="ghost" onClick={() => remove(row.id)}>{config.archiveInsteadOfDelete ? "Archive" : "Delete"}</Button> : null}
                 </td>
               </tr>
             ))}

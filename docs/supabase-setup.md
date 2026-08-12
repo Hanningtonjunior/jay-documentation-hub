@@ -1,13 +1,12 @@
 # Supabase Setup Guide
 
 1. Create a Supabase project.
-2. Open SQL Editor and run `supabase/schema.sql`.
-3. Run `supabase/seed.sql` to add sample services, testimonials, FAQ items and blog posts.
-4. Run `supabase/migrations/20260621_phase2_platform.sql` for CRM, portal, document vault, Duffel, hotel, advisor, invoice and payment tables.
-5. Run `supabase/migrations/20260621_production_hardening.sql` for admin RBAC policies, storage policies and RLS verification.
-6. In Authentication, enable email/password sign-in.
-7. Create an admin user from Supabase Auth.
-8. Copy these values into `.env.local` and Vercel:
+2. Open SQL Editor and run `supabase/schema.sql` only for a brand-new project.
+3. Apply migrations in filename/date order: Phase 2, production hardening, trip assistance, flight booking production, service CMS, then premium/managed services.
+4. For local/staging bootstrap only, run `supabase/seed.sql`. It contains launch catalogue and FAQ/blog starter content; review all content before production. It no longer creates demo leads or fabricated testimonials.
+5. In Authentication, enable email/password sign-in, email verification and the correct site/redirect URLs.
+6. Create an owner/admin user from Supabase Auth and create the matching `profiles` row with least privilege.
+7. Copy these values into the appropriate local or deployment secret store:
 
 ```bash
 NEXT_PUBLIC_SUPABASE_URL=
@@ -40,3 +39,5 @@ Phase 2 adds:
 - `duffel_orders`
 - `invoices`
 - `payment_history`
+
+Later migrations add production flight payment/order idempotency, traveller and visa/insurance cases, complete service publication, premium plans/subscriptions/usage, managed service cases, cancellation/refund review, communication preferences and account deletion requests. See `docs/completion-matrix.md` for the current surface.

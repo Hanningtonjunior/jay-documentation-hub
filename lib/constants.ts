@@ -9,6 +9,7 @@ export const company = {
 export const navItems = [
   { href: "/", label: "Home" },
   { href: "/services", label: "Services" },
+  { href: "/pricing", label: "Plans" },
   { href: "/flight-request", label: "Flights" },
   { href: "/visa-assistance", label: "Visa" },
   { href: "/consultation", label: "Consultation" },

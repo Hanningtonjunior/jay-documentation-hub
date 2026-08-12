@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Download } from "lucide-react";
 import { PrintItineraryButton } from "@/components/booking/PrintItineraryButton";
+import { BookingChangeRequestForm } from "@/components/booking/BookingChangeRequestForm";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { getCurrentUser } from "@/lib/auth";
@@ -72,6 +73,13 @@ export default async function PortalBookingDetailPage({ params }: Props) {
           <Button asChild variant="outline"><a href={`/api/bookings/${booking.id}/itinerary`}><Download className="mr-2 h-4 w-4" />Download itinerary</a></Button>
           <Button asChild><Link href="/portal/bookings">All bookings</Link></Button>
         </div>
+        {!["cancelled", "refunded", "failed"].includes(booking.status) ? (
+          <div className="mt-8 border-t pt-8 print:hidden">
+            <h2 className="text-xl font-bold">Cancellation or refund review</h2>
+            <p className="mt-2 text-sm text-slate-600">Airline fare rules, used segments, supplier fees and Jay service fees may affect eligibility and amount. A request is not confirmed until reviewed and recorded.</p>
+            <div className="mt-5 max-w-xl"><BookingChangeRequestForm bookingId={booking.id} /></div>
+          </div>
+        ) : null}
       </section>
     </main>
   );

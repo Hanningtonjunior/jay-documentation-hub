@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireUser } from "@/lib/auth";
+import { requireActiveUser } from "@/lib/auth";
+import { enforceDocumentStorageLimit, EntitlementError } from "@/lib/entitlements";
 import { jayMailIdempotency, sendJayMailEvent } from "@/lib/jay-mail-events";
 import { auditLog } from "@/lib/logging";
 import { rateLimit } from "@/lib/rate-limit";
@@ -11,11 +12,11 @@ const allowedDocumentTypes = new Set(["Passport", "Passport Photo", "Civil ID / 
 const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export async function GET() {
-  const user = await requireUser();
+  const user = await requireActiveUser();
   const supabase = createSupabaseAdminClient();
   const { data, error } = await supabase
     .from("documents")
-    .select("id, document_type, file_name, file_size, expiry_date, verification_status, created_at")
+    .select("id, document_type, file_name, file_size, expiry_date, verification_status, malware_scan_status, retention_until, created_at")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
   if (error) return NextResponse.json({ message: "Unable to load documents." }, { status: 500 });
@@ -24,7 +25,7 @@ export async function GET() {
 
 export async function POST(request: NextRequest) {
   if (!hasValidOrigin(request)) return NextResponse.json({ message: "Invalid request origin." }, { status: 403 });
-  const user = await requireUser();
+  const user = await requireActiveUser();
   const ip = request.headers.get("x-forwarded-for") || "local";
   if (!rateLimit(`document-upload:${ip}:${user.id}`).ok) return NextResponse.json({ message: "Too many requests." }, { status: 429 });
   const formData = await request.formData();
@@ -37,7 +38,26 @@ export async function POST(request: NextRequest) {
   const maxBytes = Number(process.env.MAX_UPLOAD_BYTES || 10485760);
   if (file.size <= 0 || file.size > maxBytes) return NextResponse.json({ message: `File must be between 1 byte and ${Math.ceil(maxBytes / 1048576)} MB.` }, { status: 400 });
   if (!allowedTypes.includes(file.type)) return NextResponse.json({ message: "Unsupported file type." }, { status: 400 });
+  const signature = new Uint8Array(await file.slice(0, 16).arrayBuffer());
+  const matchesSignature = file.type === "application/pdf"
+    ? signature[0] === 0x25 && signature[1] === 0x50 && signature[2] === 0x44 && signature[3] === 0x46
+    : file.type === "image/jpeg"
+      ? signature[0] === 0xff && signature[1] === 0xd8 && signature[2] === 0xff
+      : file.type === "image/png"
+        ? [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a].every((byte, index) => signature[index] === byte)
+        : file.type === "image/webp"
+          ? new TextDecoder().decode(signature.slice(0, 4)) === "RIFF" && new TextDecoder().decode(signature.slice(8, 12)) === "WEBP"
+          : false;
+  if (!matchesSignature) return NextResponse.json({ message: "The file content does not match its declared type." }, { status: 400 });
   if (!allowedDocumentTypes.has(documentType)) return NextResponse.json({ message: "Unsupported document type." }, { status: 400 });
+  try {
+    await enforceDocumentStorageLimit(user.id, file.size);
+  } catch (error) {
+    if (error instanceof EntitlementError) {
+      return NextResponse.json({ message: error.message, code: error.code }, { status: error.status });
+    }
+    throw error;
+  }
   if (expiryDate && !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) return NextResponse.json({ message: "Invalid expiry date." }, { status: 400 });
   if ((travellerId && !uuidPattern.test(travellerId)) || (tripId && !uuidPattern.test(tripId))) {
     return NextResponse.json({ message: "Invalid document association." }, { status: 400 });
@@ -67,6 +87,8 @@ export async function POST(request: NextRequest) {
       expiry_date: expiryDate,
       traveller_id: travellerId,
       trip_id: tripId
+      , malware_scan_status: "pending",
+      retention_until: new Date(Date.now() + 365 * 86_400_000).toISOString().slice(0, 10)
     })
     .select("id")
     .single();
@@ -87,5 +109,5 @@ export async function POST(request: NextRequest) {
       idempotencyKey: jayMailIdempotency.documentUploaded(data.id),
     });
   }
-  return NextResponse.json({ id: data.id });
+  return NextResponse.json({ id: data.id, scanStatus: "pending" });
 }

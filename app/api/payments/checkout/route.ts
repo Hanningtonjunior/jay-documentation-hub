@@ -23,6 +23,7 @@ const paymentSchema = z.object({
   checkoutAttemptId: z.string().uuid(),
   offerId: z.string().regex(/^off_[A-Za-z0-9]+$/),
   passengers: z.array(checkoutPassengerSchema).min(1).max(9),
+  serviceIds: z.array(z.string().regex(/^ase_[A-Za-z0-9]+$/)).max(30).default([]),
 });
 
 function messageFrom(error: unknown) {
@@ -52,7 +53,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ message: "Stripe is not configured." }, { status: 503 });
     }
 
-    const { checkoutAttemptId, offerId, passengers } = parsed.data;
+    const { checkoutAttemptId, offerId, passengers, serviceIds } = parsed.data;
     const supabase = createSupabaseAdminClient();
     const { data: storedOffer, error: offerReadError } = await supabase
       .from("duffel_offers")
@@ -75,14 +76,23 @@ export async function POST(request: NextRequest) {
     // email, and E.164 phone mapping before the customer can be charged.
     buildDuffelPassengers(offer, passengers);
 
-    const supplierAmount = Number(offer.total_amount);
-    if (!Number.isFinite(supplierAmount) || supplierAmount <= 0) {
+    const baseSupplierAmount = Number(offer.total_amount);
+    if (!Number.isFinite(baseSupplierAmount) || baseSupplierAmount <= 0) {
       throw new Error("Duffel returned an invalid supplier amount.");
     }
     const currency = String(offer.total_currency || "").toUpperCase();
     if (!/^[A-Z]{3}$/.test(currency)) throw new Error("Duffel returned an invalid currency.");
 
-    const price = calculateFlightPrice(supplierAmount);
+    const availableServices = Array.isArray(offer.available_services) ? offer.available_services.filter((service): service is Record<string, unknown> => Boolean(service && typeof service === "object")) : [];
+    const uniqueServiceIds = Array.from(new Set(serviceIds));
+    const selectedServices = uniqueServiceIds.map((serviceId) => availableServices.find((service) => service.id === serviceId)).filter((service): service is Record<string, unknown> => Boolean(service));
+    if (selectedServices.length !== uniqueServiceIds.length) return NextResponse.json({ message: "One or more airline services are no longer available. Review extras and try again." }, { status: 409 });
+    const serviceTotal = selectedServices.reduce((sum, service) => {
+      if (String(service.total_currency || "").toUpperCase() !== currency) throw new FlightBookingError("ancillary_currency_mismatch", "An airline service uses a different currency and cannot be added.");
+      const amount = Number(service.total_amount); if (!Number.isFinite(amount) || amount < 0) throw new FlightBookingError("invalid_ancillary_amount", "An airline service price is invalid.");
+      return sum + amount;
+    }, 0);
+    const price = calculateFlightPrice(baseSupplierAmount + serviceTotal);
     const customerAmountMinor = stripeMinorAmount(price.customerAmount, currency);
     const itinerary = summarizeItinerary(offer);
     const customerEmail = user.email || passengers[0].contactEmail;
@@ -92,7 +102,7 @@ export async function POST(request: NextRequest) {
       .from("duffel_offers")
       .update({
         airline: itinerary.airline,
-        total_amount: price.supplierAmount,
+        total_amount: baseSupplierAmount,
         currency,
         raw_offer: offer,
         expires_at: typeof offer.expires_at === "string" ? offer.expires_at : null,
@@ -109,7 +119,7 @@ export async function POST(request: NextRequest) {
     if (invoiceReadError) throw new Error(`Unable to resume checkout: ${invoiceReadError.message}`);
 
     let invoice = existingInvoice;
-    if (invoice && invoice.metadata?.offerId !== offerId) {
+    if (invoice && (invoice.metadata?.offerId !== offerId || JSON.stringify(invoice.metadata?.serviceIds || []) !== JSON.stringify(uniqueServiceIds))) {
       return NextResponse.json({ message: "Checkout attempt does not match this offer." }, { status: 409 });
     }
     if (
@@ -138,7 +148,7 @@ export async function POST(request: NextRequest) {
           customer_amount_minor: customerAmountMinor,
           markup_amount: price.markupAmount,
           checkout_attempt_id: checkoutAttemptId,
-          metadata: { offerId, type: "flight_booking" },
+          metadata: { offerId, type: "flight_booking", serviceIds: uniqueServiceIds },
         })
         .select("*")
         .single();
@@ -161,7 +171,8 @@ export async function POST(request: NextRequest) {
       (booking.duffel_offer_id !== offerId ||
         Number(booking.customer_amount_minor) !== customerAmountMinor ||
         String(booking.currency).toUpperCase() !== currency ||
-        JSON.stringify(booking.passenger_payload) !== JSON.stringify(passengers))
+        JSON.stringify(booking.passenger_payload) !== JSON.stringify(passengers) ||
+        JSON.stringify(booking.ancillary_payload || []) !== JSON.stringify(selectedServices))
     ) {
       return NextResponse.json(
         { message: "Passenger or fare details changed. Start a new checkout." },
@@ -191,6 +202,7 @@ export async function POST(request: NextRequest) {
           currency,
           status: "payment_pending",
           raw_offer: offer,
+          ancillary_payload: selectedServices,
         })
         .select("*")
         .single();

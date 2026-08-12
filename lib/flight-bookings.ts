@@ -11,6 +11,7 @@ import { jayMailIdempotency, sendJayMailEvent } from "@/lib/jay-mail-events";
 import { auditLog } from "@/lib/logging";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { siteUrl } from "@/lib/utils";
+export { calculateFlightPrice, flightMarkupPercent, roundCurrency, stripeMinorAmount } from "@/lib/flight-money";
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -63,6 +64,7 @@ export type FlightBookingRecord = JsonRecord & {
   status: string;
   raw_offer: JsonRecord;
   raw_order?: JsonRecord | null;
+  ancillary_payload?: JsonRecord[] | null;
   booking_error?: JsonRecord | null;
   confirmation_email_sent_at?: string | null;
   cancellation_status?: string | null;
@@ -165,38 +167,6 @@ export function countryNameToIsoCode(value: string) {
 function expectedDuffelPassengerType(type: CheckoutPassenger["passengerType"]) {
   if (type === "Infant") return "infant_without_seat";
   return type.toLowerCase();
-}
-
-export function flightMarkupPercent() {
-  const value = Number(process.env.FLIGHT_MARKUP_PERCENT || 3);
-  if (!Number.isFinite(value) || value < 0 || value > 100) {
-    throw new Error("FLIGHT_MARKUP_PERCENT must be between 0 and 100.");
-  }
-  return value;
-}
-
-export function roundCurrency(value: number) {
-  return Math.round((value + Number.EPSILON) * 100) / 100;
-}
-
-export function calculateFlightPrice(supplierAmount: number) {
-  const customerAmount = roundCurrency(
-    supplierAmount * (1 + flightMarkupPercent() / 100),
-  );
-  return {
-    supplierAmount: roundCurrency(supplierAmount),
-    customerAmount,
-    markupAmount: roundCurrency(customerAmount - supplierAmount),
-  };
-}
-
-const zeroDecimalCurrencies = new Set([
-  "BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG",
-  "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF",
-]);
-
-export function stripeMinorAmount(amount: number, currency: string) {
-  return Math.round(amount * (zeroDecimalCurrencies.has(currency.toUpperCase()) ? 1 : 100));
 }
 
 export function normalizeE164(input: string) {
@@ -477,9 +447,17 @@ export async function fulfillFlightBooking(bookingId: string) {
     const latestAmount = numericAmount(latestOffer.total_amount, "Duffel supplier amount");
     const expectedAmount = numericAmount(booking.supplier_amount, "Stored supplier amount");
     const latestCurrency = text(latestOffer.total_currency).toUpperCase();
+    const selectedAncillaries = array(booking.ancillary_payload).map(record);
+    const currentServices = array(latestOffer.available_services).map(record);
+    const validatedAncillaries = selectedAncillaries.map((selected) => currentServices.find((service) => text(service.id) === text(selected.id))).filter((service): service is JsonRecord => Boolean(service));
+    if (validatedAncillaries.length !== selectedAncillaries.length) throw new FlightBookingError("ancillary_unavailable_after_payment", "Payment was received, but an airline service is no longer available.");
+    const ancillaryTotal = validatedAncillaries.reduce((sum, service) => {
+      if (text(service.total_currency).toUpperCase() !== latestCurrency) throw new FlightBookingError("ancillary_currency_mismatch", "An airline service currency changed before booking.");
+      return sum + numericAmount(service.total_amount, "Airline service amount");
+    }, 0);
 
     if (
-      Math.abs(latestAmount - expectedAmount) >= 0.005 ||
+      Math.abs(latestAmount + ancillaryTotal - expectedAmount) >= 0.005 ||
       latestCurrency !== booking.currency.toUpperCase()
     ) {
       throw new FlightBookingError(
@@ -497,7 +475,7 @@ export async function fulfillFlightBooking(bookingId: string) {
       payments: [
         {
           type: "balance",
-          amount: latestAmount.toFixed(2),
+          amount: expectedAmount.toFixed(2),
           currency: latestCurrency,
         },
       ],
@@ -505,6 +483,7 @@ export async function fulfillFlightBooking(bookingId: string) {
         invoice_id: booking.invoice_id,
         stripe_session_id: booking.stripe_session_id || "",
       },
+      ...(validatedAncillaries.length ? { services: validatedAncillaries.map((service) => ({ id: text(service.id), quantity: 1 })) } : {}),
     });
 
     const order = result.data;

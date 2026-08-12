@@ -4,6 +4,7 @@ import { siteUrl } from "@/lib/utils";
 const routes = [
   "",
   "/services",
+  "/pricing",
   "/flight-request",
   "/visa-assistance",
   "/consultation",
