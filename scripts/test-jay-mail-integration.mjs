@@ -216,18 +216,23 @@ assert.match(
 );
 assert.equal(environmentModule.validateHubJayMailEnvironment({}).ready, false);
 const completeHubEnvironment = {
-  JAY_MAIL_API_URL: "https://mail.example.test",
+  JAY_MAIL_API_URL: environmentModule.JAY_MAIL_STAGING_API_URL,
   JAY_MAIL_API_KEY: "test-key",
 };
-for (const [index, environmentVariable] of Object.values(
-  templateModule.JAY_MAIL_TEMPLATE_ENV,
-).entries()) {
-  completeHubEnvironment[environmentVariable] = String(101 + index);
+for (const [environmentVariable, templateId] of Object.entries(
+  environmentModule.JAY_MAIL_STAGING_TEMPLATE_IDS,
+)) {
+  completeHubEnvironment[environmentVariable] = templateId;
 }
-assert.equal(environmentModule.validateHubJayMailEnvironment(completeHubEnvironment).ready, true);
-assert.equal(environmentModule.validateHubJayMailEnvironment({
+assert.equal(environmentModule.validateHubJayMailStagingEnvironment(completeHubEnvironment).ready, true);
+assert.equal(environmentModule.validateHubJayMailStagingEnvironment({
   ...completeHubEnvironment,
   JAY_MAIL_TEMPLATE_SERVICE_REQUESTED: "",
+}).ready, false);
+assert.equal(environmentModule.validateHubJayMailStagingEnvironment({
+  ...completeHubEnvironment,
+  JAY_MAIL_TEMPLATE_FLIGHT_BOOKED: "7",
+  JAY_MAIL_TEMPLATE_PAYMENT_RECEIVED: "8",
 }).ready, false);
 const templateEnvironment = {};
 for (const [index, environmentVariable] of Object.values(

@@ -50,6 +50,7 @@ assert.match(webhook, /claim_stripe_webhook_event/);
 assert.match(webhook, /constructEvent\(\s*await request\.text\(\)/);
 
 const flightModule = loadTypeScriptModule("lib/flight-money.ts");
+const documentSecurity = loadTypeScriptModule("lib/document-security.ts");
 const oldMarkup = process.env.FLIGHT_MARKUP_PERCENT;
 process.env.FLIGHT_MARKUP_PERCENT = "3";
 try {
@@ -60,6 +61,15 @@ try {
   if (oldMarkup === undefined) delete process.env.FLIGHT_MARKUP_PERCENT;
   else process.env.FLIGHT_MARKUP_PERCENT = oldMarkup;
 }
+assert.equal(documentSecurity.documentDownloadDecision("clean").allowed, true);
+for (const [status, code] of [["pending", "scan_pending"], ["infected", "scan_rejected"], ["failed", "scan_failed"], ["timed_out", "scan_timed_out"]]) {
+  const decision = documentSecurity.documentDownloadDecision(status);
+  assert.equal(decision.allowed, false);
+  assert.equal(decision.status, 423);
+  assert.equal(decision.code, code);
+}
+assert.match(premiumMigration, /'infected'/);
+assert.match(premiumMigration, /'timed_out'/);
 
 assert.match(read("app/api/travellers/route.ts"), /enforceTravellerLimit/);
 assert.match(read("app/api/portal/documents/route.ts"), /enforceDocumentStorageLimit/);
@@ -80,6 +90,13 @@ for (const prefix of [
 }
 assert.match(middleware, /apiError\("Authentication required\."\s*,\s*401\)/);
 assert.match(middleware, /apiError\("Administrator permission required\."\s*,\s*403\)/);
+const preflightSource = read("lib/staging-preflight.ts");
+for (const requiredCheck of ["deploymentEnvironment", "hubSupabaseIdentity", "isolatedHubDatabase", "migrations", "stripeTestMode", "duffelTestMode", "jayMail", "documentScanner", "stripeRecurringPrices"]) {
+  assert.ok(preflightSource.includes(requiredCheck), `Staging preflight check missing: ${requiredCheck}`);
+}
+assert.match(preflightSource, /supported_scanner_adapter_not_implemented/);
+assert.match(preflightSource, /configuredTemplateCount/);
+assert.match(preflightSource, /mappingsComplete/);
 const hubStaging = loadTypeScriptModule("lib/hub-staging-environment.ts");
 const projectRef = "abcdefghijklmnopqrst";
 const unsignedJwt = (payload) => [
@@ -120,5 +137,7 @@ console.log(JSON.stringify({
   serverEntitlementEnforcement: "passed",
   protectedApiAuthentication: "passed",
   failClosedStagingGuard: "passed",
+  documentScanNegativeStates: "passed",
+  stagingPreflightCoverage: "passed",
   productionFixtureRemoval: "passed",
 }, null, 2));

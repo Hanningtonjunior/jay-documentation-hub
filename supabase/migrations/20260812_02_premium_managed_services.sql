@@ -228,7 +228,7 @@ alter table public.documents add column if not exists retention_until date;
 alter table public.documents add column if not exists deleted_at timestamptz;
 alter table public.documents drop constraint if exists documents_malware_scan_status_check;
 alter table public.documents add constraint documents_malware_scan_status_check
-  check (malware_scan_status in ('pending', 'clean', 'rejected', 'failed'));
+  check (malware_scan_status in ('pending', 'clean', 'rejected', 'infected', 'failed', 'timed_out'));
 
 create sequence if not exists public.invoice_number_seq;
 alter table public.invoices add column if not exists invoice_number text;

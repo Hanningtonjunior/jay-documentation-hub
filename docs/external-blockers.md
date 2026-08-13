@@ -2,6 +2,32 @@
 
 Only credentials, approvals, external services or owner decisions remain here. Do not add locally actionable code tasks.
 
+## Continuation record — 2026-08-13
+
+Fresh execution evidence: the authenticated Vercel connector reconfirmed team `Jaydocumentationhub`, project `jay-documentation-hub-staging`, project ID `prj_vOG5u5VTIzFM4Ut5dt7LPnEdP0nD`, and `live:false`. The authorized source manifest was exactly 301 regular files / 6,098,862 bytes with aggregate manifest SHA-256 `187898cef754a3b65b501c51ba56606c34f5da9e414e5e4b10ece69d3982fb34`. It contained no forbidden paths: `.git`, `node_modules`, `.next`, `.vercel`, non-template environment files, caches, logs, screenshots, database exports and unrelated artifacts were excluded. `.env.example` was included as a placeholder-only template. Credential scanning found no real secret; three database-URL matches were synthetic test fixtures with placeholder hosts and credentials.
+
+The single fully specified production-target upload to this isolated staging project was rejected before execution because the connector approval reviewer exhausted its context window. Vercel lists zero newer deployments. The stable alias therefore still points to ready deployment `dpl_EP4qvyAHEgxycaFnxWQzsZR8qZn9` from commit `812ad49b28188b2be7f3826112a7d25758a175ab`, and `/api/health/staging-preflight` remains `404` on that old source. No production system was contacted and no Vercel deployment was created.
+
+Independent verification completed successfully: TypeScript, ESLint, all automated/security tests, functionality audit (34 pages / 36 APIs / 198 source files), optimized production build (44 static pages), local production health/smoke and the 20-page Playwright audit passed. The local staging preflight correctly returned `503 blocked`; `DOCUMENT_MALWARE_SCANNER` remains non-operational by design. The approved empty-payload rejection probes returned Jay Mail `401` for a fabricated invalid key, Stripe `400` for an invalid signature, and Hub `403` for an unauthorized origin. The Stripe and origin probes also returned the same rejection codes on the unchanged stable staging alias. Each rejection occurred before payload processing, provider calls or business-data writes, so the probes created no email, payment, Stripe object, Duffel order, booking, invoice, user or other business record. No acceptance transaction, migration, real email, valid transactional payload or malware-status mutation was attempted.
+
+Jay Mail staging health remained HTTP `200`, but Vercel runtime logs also showed unrelated scheduled `GET /api/mail/process` requests failing with HTTP `500` because the processor's `email_queue` query could not run. This was not caused by the invalid-key probe, but it is an operational blocker for real mail processing and must be resolved in the separate Jay Mail staging service before acceptance.
+
+A fresh npm advisory request could not reach the registry from the sandbox; its approved network retry was rejected before execution by the same approval-review context failure. `package-lock.json` remained unchanged with SHA-256 `3fef148d782ced0fb357343b67fd143c144aaaa9717f4169869c3e0d2b392d4c`. The preceding full and production-only audits remain the latest completed evidence at zero vulnerabilities; a fresh advisory response is still pending.
+
+The revoked-key probe was intentionally not run because no secure revoked test key exists. It is pending evidence only and does not block deployment verification. `DOCUMENT_MALWARE_SCANNER` remains an accepted external blocker: deployment and rejection testing may proceed, but the final acceptance transaction remains blocked.
+
+The authenticated Vercel connector positively identified team `Jaydocumentationhub` and the isolated project `jay-documentation-hub-staging` (`live:false`). Its stable alias is `https://jay-documentation-hub-staging.vercel.app`. The alias still points to ready deployment `dpl_EP4qvyAHEgxycaFnxWQzsZR8qZn9`, built from commit `812ad49b28188b2be7f3826112a7d25758a175ab`; no newer deployment was created during this continuation.
+
+The current alias health endpoint returned `200`, with environment, database, Stripe, Duffel and Jay Mail checks true. That deployed commit checks only the original 12 template variables for nonempty values; it cannot prove template ID ordering or `JAY_MAIL_TEMPLATE_SERVICE_REQUESTED`. The Jay Mail staging health endpoint independently returned `200`, `status=ready`, `liveness=ok`, and `readiness.database=ready` at the exact URL `https://jay-mail-staging.vercel.app`.
+
+The repository now encodes and tests the exact template mapping IDs 1–13 and adds a secret-safe `/api/health/staging-preflight` route. The attempted upload manifest contained 301 files / 6,094,398 bytes. The 4,529-byte increase from the disclosed manifest was limited to requested evidence appended to these handoff documents; no file was added. `.git`, `node_modules`, `.next`, `.vercel`, `.env.local`, logs, screenshots, dumps and test artifacts were outside the manifest. That exact attempted manifest passed credential-pattern scanning with zero hits; `.env.example` was the only environment-named file and contained placeholders only.
+
+After a second explicit post-failure approval, the exact 301-file / 6,095,868-byte manifest again passed identity, exclusion, byte-count and credential checks. The authenticated Vercel deployment call was nevertheless rejected before execution with: `Automatic approval review failed: Error running remote compact task: Codex ran out of room in the model's context window.` Per operator instruction, it was not retried or routed through another mechanism. The same pre-execution reviewer failure rejected the approved local production-server launch, deployed Playwright audit, read-only npm advisory request and empty-payload rejection probes. No new deployment, browser/server process or external POST was created. The smallest continuation is a fresh Codex task/context carrying the same restricted approval; any later deployment must still target `production` **inside `jay-documentation-hub-staging` only**.
+
+Read-only evidence after the failed attempt: stable Hub health is HTTP `200`; Jay Mail health is HTTP `200/ready`; `/api/health/staging-preflight` is HTTP `404` because the new source is not deployed; the stable alias remains on `dpl_EP4qvyAHEgxycaFnxWQzsZR8qZn9`; and Vercel lists zero newer deployments. Local TypeScript, ESLint, automated/security tests, functionality audit and optimized production build all pass, with zero real provider calls.
+
+The scanner gate is still a functional blocker, not merely a missing string: this repository has quarantine enforcement but no supported scanner adapter or authenticated result-ingestion contract. `DOCUMENT_MALWARE_SCANNER` alone cannot establish operational scanning. The preflight therefore fails closed with `supported_scanner_adapter_not_implemented`, and the acceptance transaction must not run.
+
 ## Staging execution record — 2026-08-13
 
 Checkpoint `d1b86fc98901ce6ea276883bf62850973da10fde` was created after a clean secret/unrelated-change review. The configured Hub URL and service-role key both identify Supabase project `nseiawwdmvpehmhbbjmf`, but that project cannot be certified as isolated staging from the available configuration: it has no staging marker or expected-project pin, and a read-only Auth count found six users whose addresses were not clearly synthetic (no addresses were printed). No migration or data mutation was attempted.
@@ -42,16 +68,9 @@ Missing from the current local Hub environment (all are required by the validato
 
 Obtain `JAY_MAIL_API_URL` from the Jay Mail staging deployment, create `JAY_MAIL_API_KEY` as a staging API key scoped to `mail.send`, and copy each numeric template ID from the Jay Mail staging template list. Enter all values in the **Hub staging** secret/configuration store and the secure Hub `.env.staging`; never enter them in browser-visible variables.
 
-The separate **Jay Mail staging service** is also missing:
+The Jay Mail operator reports that staging provisioning is complete against Supabase project `hzowvbtgzukqlmazvtlm`: its stable API health is `200/ready`, the scoped key is active with only `mail.send`, and templates 1–13 are active. The Hub repository does not contain the Jay Mail service repository or its secret environment, so the service-side database-ref/key-scope/template records cannot be independently enumerated here. Never copy the four Jay Mail database variables into the Hub database configuration. The validator continues to reject retired project `kvcbvwlchhggmlkfqkhz` and mismatched URLs/connections.
 
-- `DATABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_URL`
-- `NEXT_PUBLIC_SUPABASE_ANON_KEY`
-- `SUPABASE_SERVICE_ROLE_KEY`
-
-Obtain all four from Supabase project `hzowvbtgzukqlmazvtlm` (Dashboard → Connect and API settings) and enter them in the **Jay Mail staging service** environment, not in the Hub database configuration. The validator rejects retired project `kvcbvwlchhggmlkfqkhz` and mismatched URLs/connections.
-
-The current Hub environment does not contain a Jay Mail staging environment file or repository, so `npm run validate:jay-mail-staging -- --hub-env=.env.staging --jay-mail-env=/secure/path/to/jay-mail/.env.staging` cannot pass yet.
+The revoked-key probe additionally requires an authenticated Jay Mail staging operator session in the Jay Mail admin/key-management workflow. There is no operator credential, admin connector or Jay Mail repository in this workspace, so no test key could be issued or revoked. Do not invent an environment-variable name or reuse `JAY_MAIL_API_KEY`; the operator should create and revoke a test-only key in Jay Mail staging, expose it only to the secure test runner for the one rejection request, then delete it from that runner.
 
 After these values exist in isolated staging, run:
 
@@ -78,7 +97,7 @@ The Jay Mail repository is not inside this authorized workspace. That team must 
 
 ## Deployment decisions and accounts
 
-- The repository has no `.vercel/project.json`, installed Vercel CLI, `VERCEL_TOKEN`, `VERCEL_ORG_ID`, or `VERCEL_PROJECT_ID`, and no isolated staging hostname is configured. If Vercel remains the deployment provider, obtain `VERCEL_TOKEN` from Vercel Account Settings → Tokens and `VERCEL_ORG_ID` / `VERCEL_PROJECT_ID` from the isolated staging project settings (or its downloaded project metadata); enter them only in the secure deployment operator environment and link only that staging project. Deployment remains blocked until the Hub staging validator passes.
+- The ignored local `.vercel/project.json` and authenticated connector both identify `jay-documentation-hub-staging` (`prj_vOG5u5VTIzFM4Ut5dt7LPnEdP0nD`) in team `Jaydocumentationhub`; Vercel reports `live:false`. No Vercel token is stored or required in the upload manifest. Deployment is blocked only by the automatic approval review failure described above; after a fresh approval, link and deploy only this exact staging project.
 - Legal entity name/address, governing law, consumer cancellation rights, privacy controller/contact, retention periods and approved policy wording require owner/counsel decision.
 - Configure DNS/HTTPS and redirects for `jaydocumentationhub.com`, a separate staging hostname, and exact trusted origins.
 - Provision distributed rate limiting, error monitoring, uptime checks and scheduled Supabase backup/restore drills.

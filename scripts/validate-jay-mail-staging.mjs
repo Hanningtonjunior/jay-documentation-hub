@@ -34,7 +34,7 @@ const validation = moduleRecord.exports;
 
 const hubEnvironment = { ...process.env, ...parseEnvironmentFile(argument("hub-env")) };
 const serviceEnvironment = { ...process.env, ...parseEnvironmentFile(argument("jay-mail-env")) };
-const hub = validation.validateHubJayMailEnvironment(hubEnvironment);
+const hub = validation.validateHubJayMailStagingEnvironment(hubEnvironment);
 const service = validation.validateJayMailStagingServiceEnvironment(serviceEnvironment);
 
 console.log(JSON.stringify({

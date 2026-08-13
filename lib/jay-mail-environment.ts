@@ -1,5 +1,22 @@
 export const JAY_MAIL_STAGING_PROJECT_REF = "hzowvbtgzukqlmazvtlm" as const;
 export const JAY_MAIL_RETIRED_PROJECT_REF = "kvcbvwlchhggmlkfqkhz" as const;
+export const JAY_MAIL_STAGING_API_URL = "https://jay-mail-staging.vercel.app" as const;
+
+export const JAY_MAIL_STAGING_TEMPLATE_IDS = {
+  JAY_MAIL_TEMPLATE_CONSULTATION_REQUESTED: "1",
+  JAY_MAIL_TEMPLATE_FLIGHT_REQUESTED: "2",
+  JAY_MAIL_TEMPLATE_VISA_REQUESTED: "3",
+  JAY_MAIL_TEMPLATE_HOTEL_REQUESTED: "4",
+  JAY_MAIL_TEMPLATE_TRAVEL_ADVISOR_REQUESTED: "5",
+  JAY_MAIL_TEMPLATE_DOCUMENT_UPLOADED: "6",
+  JAY_MAIL_TEMPLATE_PAYMENT_RECEIVED: "7",
+  JAY_MAIL_TEMPLATE_FLIGHT_BOOKED: "8",
+  JAY_MAIL_TEMPLATE_VISA_APPLICATION_CREATED: "9",
+  JAY_MAIL_TEMPLATE_CONTACT_REQUESTED: "10",
+  JAY_MAIL_TEMPLATE_STATUS_UPDATED: "11",
+  JAY_MAIL_TEMPLATE_INVOICE_CREATED: "12",
+  JAY_MAIL_TEMPLATE_SERVICE_REQUESTED: "13",
+} as const;
 
 export const HUB_JAY_MAIL_REQUIRED_VARIABLES = [
   "JAY_MAIL_API_URL",
@@ -78,6 +95,24 @@ export function validateHubJayMailEnvironment(environment: Environment) {
   }
 
   return { ready: missing.length === 0 && errors.length === 0, missing, errors };
+}
+
+export function validateHubJayMailStagingEnvironment(environment: Environment) {
+  const base = validateHubJayMailEnvironment(environment);
+  const errors = [...base.errors];
+
+  if (environment.JAY_MAIL_API_URL?.trim() && environment.JAY_MAIL_API_URL.trim() !== JAY_MAIL_STAGING_API_URL) {
+    errors.push(`JAY_MAIL_API_URL must be exactly ${JAY_MAIL_STAGING_API_URL}.`);
+  }
+
+  for (const [name, expectedId] of Object.entries(JAY_MAIL_STAGING_TEMPLATE_IDS)) {
+    const configuredId = environment[name]?.trim();
+    if (configuredId && configuredId !== expectedId) {
+      errors.push(`${name} must map to staging template ID ${expectedId}.`);
+    }
+  }
+
+  return { ready: base.missing.length === 0 && errors.length === 0, missing: base.missing, errors };
 }
 
 export function validateJayMailStagingServiceEnvironment(environment: Environment) {
