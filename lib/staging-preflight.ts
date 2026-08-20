@@ -8,6 +8,7 @@ import {
 } from "@/lib/jay-mail-environment";
 import { validateHubStagingEnvironment } from "@/lib/hub-staging-environment";
 import { createSupabaseAdminClient } from "@/lib/supabase";
+import { cloudmersiveScannerConfigured } from "@/lib/malware-scanner";
 
 const expectedServiceSlugs = [
   "flights",
@@ -145,11 +146,22 @@ export async function runStagingPreflight(environment: NodeJS.ProcessEnv = proce
     .filter(([name, expectedId]) => environment[name]?.trim() === expectedId).length;
   const [database, jayMailHealth] = await Promise.all([checkDatabase(), checkJayMailHealth()]);
   const stripe = await checkStripePrices(database.plans as Array<Record<string, unknown>>);
-  const scannerConfigured = Boolean(environment.DOCUMENT_MALWARE_SCANNER?.trim());
+    const scannerName =
+    environment.DOCUMENT_MALWARE_SCANNER?.trim() || "";
+
+  const scannerConfigured =
+    cloudmersiveScannerConfigured(environment);
+
   const scanner = {
     configured: scannerConfigured,
-    operational: false,
-    code: scannerConfigured ? "supported_scanner_adapter_not_implemented" : "DOCUMENT_MALWARE_SCANNER_missing",
+    operational: scannerConfigured,
+    code: scannerConfigured
+      ? "cloudmersive_ready"
+      : !scannerName
+        ? "DOCUMENT_MALWARE_SCANNER_missing"
+        : scannerName !== "cloudmersive"
+          ? "unsupported_scanner_adapter"
+          : "CLOUDMERSIVE_API_KEY_missing",
   };
   const identityMatches = hub.publicProjectMatches && hub.databaseProjectMatches && hub.anonKeyProjectMatches && hub.serviceKeyProjectMatches;
   const isolatedDatabase = environment.DEPLOYMENT_ENV?.trim() === "staging" && identityMatches;

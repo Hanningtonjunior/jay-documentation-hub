@@ -6,6 +6,7 @@ import { auditLog } from "@/lib/logging";
 import { rateLimit } from "@/lib/rate-limit";
 import { hasValidOrigin } from "@/lib/security";
 import { createSupabaseAdminClient } from "@/lib/supabase";
+import { scanDocumentForMalware } from "@/lib/malware-scanner";
 
 const allowedTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 const allowedDocumentTypes = new Set(["Passport", "Passport Photo", "Civil ID / Residence Permit", "National ID", "Bank Statement", "Employment Letter", "Salary Certificate", "Travel Insurance Certificate", "Flight Itinerary", "Hotel Reservation", "Invitation Letter", "Sponsor Documents", "Birth Certificate", "Marriage Certificate", "Previous Visa", "Other"]);
@@ -97,6 +98,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ message: "Document record could not be saved." }, { status: 500 });
   }
 
+  const scanResult = await scanDocumentForMalware(file);
+
+  const { error: scanUpdateError } = await supabase
+    .from("documents")
+    .update({ malware_scan_status: scanResult.status })
+    .eq("id", data.id)
+    .eq("user_id", user.id);
+
+  const finalScanStatus = scanUpdateError
+    ? "pending"
+    : scanResult.status;
+
   await auditLog({ actorId: user.id, action: "document_upload", entityTable: "documents", entityId: data.id });
   if (user.email) {
     await sendJayMailEvent({
@@ -109,5 +122,8 @@ export async function POST(request: NextRequest) {
       idempotencyKey: jayMailIdempotency.documentUploaded(data.id),
     });
   }
-  return NextResponse.json({ id: data.id, scanStatus: "pending" });
+    return NextResponse.json({
+    id: data.id,
+    scanStatus: finalScanStatus,
+  });
 }
