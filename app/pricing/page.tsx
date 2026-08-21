@@ -8,6 +8,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { createSupabaseAdminClient } from "@/lib/supabase";
+import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Plans & Pricing",
@@ -120,6 +121,7 @@ export default async function PricingPage() {
           email services are available separately for companies and
           professionals who need branded email through Jay Mail.
         </p>
+        <p className="mt-3 text-sm text-slate-600">Recurring billing and business email terms are explained in the <Link href="/policies/subscriptions-business-email" className="font-semibold text-primary underline">Subscription and Business Email Services Policy</Link>.</p>
 
         <div className="mt-10">
           <h2 className="text-2xl font-bold text-accent">Hub plans</h2>

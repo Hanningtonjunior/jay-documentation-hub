@@ -23,6 +23,14 @@ const passengerSchema = z.object({
   countryOfIssue: z.string().trim().min(2, "Country of issue is required").max(80),
   contactEmail: z.string().trim().email("Enter a valid email"),
   contactPhone: z.string().trim().min(7, "Enter a valid phone number").max(30),
+  mealPreference: z.string().trim().max(80).optional(),
+  specialAssistance: z.string().trim().max(240).optional(),
+  loyaltyAirlineIataCode: z.string().trim().regex(/^[A-Za-z0-9]{2}$/, "Use the airline's two-character IATA code").or(z.literal("")).optional(),
+  loyaltyNumber: z.string().trim().max(40).optional(),
+}).superRefine((passenger, context) => {
+  if (Boolean(passenger.loyaltyAirlineIataCode) !== Boolean(passenger.loyaltyNumber)) {
+    context.addIssue({ code: z.ZodIssueCode.custom, message: "Enter both the airline code and loyalty number", path: [passenger.loyaltyAirlineIataCode ? "loyaltyNumber" : "loyaltyAirlineIataCode"] });
+  }
 });
 
 type Passenger = z.infer<typeof passengerSchema>;
@@ -43,6 +51,10 @@ const defaults: Passenger = {
   countryOfIssue: "",
   contactEmail: "",
   contactPhone: "",
+  mealPreference: "",
+  specialAssistance: "",
+  loyaltyAirlineIataCode: "",
+  loyaltyNumber: "",
 };
 
 function passengerType(type?: string): Passenger["passengerType"] {
@@ -137,6 +149,11 @@ export default function PassengerCard() {
           <Field id="countryOfIssue" label="Passport country of issue" error={fieldError("countryOfIssue")} register={form.register("countryOfIssue")} />
           <Field id="contactEmail" label="Contact email" type="email" error={fieldError("contactEmail")} register={form.register("contactEmail")} />
           <Field id="contactPhone" label="Contact phone (international format)" type="tel" error={fieldError("contactPhone")} register={form.register("contactPhone")} />
+          <div><Label htmlFor="mealPreference">Meal preference (request only)</Label><select id="mealPreference" className="mt-2 h-10 w-full rounded-md border px-3" {...form.register("mealPreference")}><option value="">No preference</option><option>Vegetarian</option><option>Vegan</option><option>Halal</option><option>Kosher</option><option>Gluten-free</option></select><p className="mt-1 text-xs text-slate-500">Requested, not guaranteed. This is not charged unless the airline returns a bookable paid service.</p></div>
+          <Field id="specialAssistance" label="Accessibility or special-assistance request" error={fieldError("specialAssistance")} register={form.register("specialAssistance")} />
+          <Field id="loyaltyAirlineIataCode" label="Loyalty airline code (optional)" error={fieldError("loyaltyAirlineIataCode")} register={form.register("loyaltyAirlineIataCode")} />
+          <Field id="loyaltyNumber" label="Loyalty account number (optional)" error={fieldError("loyaltyNumber")} register={form.register("loyaltyNumber")} />
+          <div className="md:col-span-2 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">Meal and assistance preferences are recorded as requests and are not guaranteed by the airline. Loyalty details are sent to Duffel and the fare is repriced before payment.</div>
           <div className="md:col-span-2"><Button type="submit">Save traveller {passengers.length + 1}</Button></div>
         </form>
       ) : null}

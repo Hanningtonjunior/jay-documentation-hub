@@ -9,6 +9,9 @@ import { Button } from "@/components/ui/button";
 type Booking = {
   id: string;
   status: string;
+  paymentStatus: string;
+  bookingStatus: string;
+  ticketStatus: string;
   airline?: string | null;
   origin?: string | null;
   destination?: string | null;
@@ -19,7 +22,8 @@ type Booking = {
   passengers: Array<{ firstName: string; lastName: string; passengerType: string }>;
   bookingReference?: string | null;
   ticketNumbers: string[];
-  amountPaid: number;
+  amountPaid: number | null;
+  totalPayable: number;
   currency: string;
   cancellationStatus?: string | null;
   refundStatus?: string | null;
@@ -63,7 +67,7 @@ function PaymentSuccessContent() {
           return;
         }
         setData(json);
-        if (json.booking && !finalStatuses.has(json.booking.status)) {
+        if (json.booking && !finalStatuses.has(json.booking.bookingStatus) && json.booking.bookingStatus !== "booking_failed" && json.booking.bookingStatus !== "manual_review") {
           timer = window.setTimeout(load, 2_500);
         }
       } catch {
@@ -98,7 +102,8 @@ function PaymentSuccessContent() {
     );
   }
 
-  const confirmed = booking.status === "booked" || booking.status === "ticketed";
+  const confirmed = booking.bookingStatus === "booked";
+  const paymentVerified = ["paid", "refund_pending", "partially_refunded", "refunded"].includes(booking.paymentStatus);
   return (
     <main className="mx-auto max-w-4xl px-5 py-14 print:py-4">
       <section className="rounded-3xl border bg-white p-6 shadow-xl sm:p-10 print:border-0 print:shadow-none">
@@ -106,16 +111,18 @@ function PaymentSuccessContent() {
           <div>
             {confirmed ? <CheckCircle2 className="h-12 w-12 text-green-600" /> : <Clock3 className="h-12 w-12 text-amber-600" />}
             <h1 className="mt-4 text-3xl font-bold text-slate-900">
-              {confirmed ? "Booking confirmed" : "Payment received — booking pending"}
+              {confirmed ? "Booking confirmed" : paymentVerified ? "Payment received — booking pending" : "Payment verification in progress"}
             </h1>
             <p className="mt-2 text-slate-600">
               {confirmed
                 ? "Your airline order was created successfully."
-                : "Your payment is secure. We are finalizing the airline booking and will email you when it is confirmed."}
+                : paymentVerified
+                  ? "Your payment was verified. We are finalizing the airline booking and will email you when it is confirmed."
+                  : "Stripe will notify us securely. This page alone does not mark your payment as paid."}
             </p>
           </div>
           <span className="rounded-full bg-slate-100 px-4 py-2 text-sm font-semibold uppercase tracking-wide text-slate-700">
-            {booking.status.replaceAll("_", " ")}
+            Payment: {booking.paymentStatus.replaceAll("_", " ")} · Booking: {booking.bookingStatus.replaceAll("_", " ")} · Ticket: {booking.ticketStatus.replaceAll("_", " ")}
           </span>
         </div>
 
@@ -126,8 +133,8 @@ function PaymentSuccessContent() {
           <div><p className="text-sm text-slate-500">Arrival</p><p className="font-semibold">{displayDate(booking.arrival)}</p></div>
           <div><p className="text-sm text-slate-500">Flight numbers</p><p className="font-semibold">{booking.flightNumbers.join(", ") || "Pending"}</p></div>
           <div><p className="text-sm text-slate-500">Booking reference / PNR</p><p className="font-semibold">{booking.bookingReference || "Pending"}</p></div>
-          <div><p className="text-sm text-slate-500">Ticket numbers</p><p className="font-semibold">{booking.ticketNumbers.join(", ") || "Not issued yet"}</p></div>
-          <div><p className="text-sm text-slate-500">Amount paid</p><p className="font-semibold">{booking.currency} {booking.amountPaid.toFixed(2)}</p></div>
+          <div><p className="text-sm text-slate-500">Ticket numbers</p><p className="font-semibold">{booking.ticketNumbers.join(", ") || (booking.ticketStatus === "pending" ? "Ticket issuance pending" : "Not issued")}</p></div>
+          <div><p className="text-sm text-slate-500">{booking.amountPaid == null ? "Total payable" : "Amount paid"}</p><p className="font-semibold">{booking.currency} {(booking.amountPaid ?? booking.totalPayable).toFixed(2)}</p></div>
         </div>
 
         <div className="mt-7">

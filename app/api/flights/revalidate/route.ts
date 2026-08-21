@@ -1,15 +1,26 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { getDuffelOffer } from "@/lib/duffel";
-import { calculateFlightPrice, summarizeItinerary } from "@/lib/flight-bookings";
+import { getDuffelOffer, updateDuffelOfferPassenger } from "@/lib/duffel";
+import {
+  buildDuffelPassengers,
+  checkoutPassengerSchema,
+  summarizeItinerary,
+} from "@/lib/flight-bookings";
+import { calculateAuthoritativeFlightPrice } from "@/lib/flight-pricing";
+import { minorToAmount } from "@/lib/flight-money";
 import { rateLimit } from "@/lib/rate-limit";
 import { hasValidOrigin } from "@/lib/security";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 
 export const dynamic = "force-dynamic";
 
-const schema = z.object({ offerId: z.string().regex(/^off_[A-Za-z0-9]+$/) });
+const schema = z.object({
+  offerId: z.string().regex(/^off_[A-Za-z0-9]+$/),
+  serviceIds: z.array(z.string().regex(/^(?:ase|aso|ser)_[A-Za-z0-9]+$/)).max(30).default([]),
+  passengers: z.array(checkoutPassengerSchema).min(1).max(9),
+  expectedTotalMinor: z.number().int().nonnegative().optional(),
+});
 
 export async function POST(request: NextRequest) {
   try {
@@ -24,58 +35,74 @@ export async function POST(request: NextRequest) {
 
     const parsed = schema.safeParse(await request.json());
     if (!parsed.success) {
-      return NextResponse.json({ message: "A valid offer ID is required." }, { status: 400 });
+      return NextResponse.json({ message: "Valid fare and extras are required." }, { status: 400 });
     }
 
     const supabase = createSupabaseAdminClient();
     const { data: storedOffer, error: readError } = await supabase
       .from("duffel_offers")
-      .select("*")
+      .select("id, duffel_offer_id")
       .eq("duffel_offer_id", parsed.data.offerId)
       .maybeSingle();
-    if (readError) throw new Error(readError.message);
+    if (readError) throw new Error("Unable to load the selected fare.");
     if (!storedOffer) {
-      return NextResponse.json({ message: "Offer not found." }, { status: 404 });
+      return NextResponse.json({ message: "The selected fare is no longer available." }, { status: 404 });
     }
 
-    const offer = await getDuffelOffer(parsed.data.offerId, true);
+    let offer = await getDuffelOffer(parsed.data.offerId, true);
+    if (offer.id !== parsed.data.offerId) throw new Error("Duffel returned a different offer.");
     if (typeof offer.expires_at === "string" && Date.parse(offer.expires_at) <= Date.now()) {
-      return NextResponse.json({ status: "expired", message: "This fare has expired." });
+      return NextResponse.json({ status: "expired", message: "This fare has expired. Search again." }, { status: 409 });
     }
 
-    const oldSupplier = Number(storedOffer.total_amount);
-    const newSupplier = Number(offer.total_amount);
-    if (!Number.isFinite(newSupplier) || newSupplier <= 0) throw new Error("Duffel returned an invalid fare.");
-    const oldPrice = calculateFlightPrice(oldSupplier).customerAmount;
-    const newPrice = calculateFlightPrice(newSupplier).customerAmount;
-    const itinerary = summarizeItinerary(offer);
+    const mappedPassengers = buildDuffelPassengers(offer, parsed.data.passengers);
+    const loyaltyUpdates = mappedPassengers.filter((passenger) =>
+      Array.isArray(passenger.loyalty_programme_accounts) &&
+      passenger.loyalty_programme_accounts.length > 0
+    );
+    if (loyaltyUpdates.length) {
+      await Promise.all(loyaltyUpdates.map((passenger) =>
+        updateDuffelOfferPassenger(parsed.data.offerId, passenger.id, {
+          loyalty_programme_accounts: passenger.loyalty_programme_accounts,
+        })
+      ));
+      offer = await getDuffelOffer(parsed.data.offerId, true);
+    }
 
+    const calculation = calculateAuthoritativeFlightPrice(offer, parsed.data.serviceIds);
+    const itinerary = summarizeItinerary(offer);
     const { error: updateError } = await supabase
       .from("duffel_offers")
       .update({
         airline: itinerary.airline,
-        total_amount: newSupplier,
-        currency: String(offer.total_currency || "").toUpperCase(),
+        total_amount: minorToAmount(
+          calculation.internalSnapshot.supplierOfferMinor,
+          calculation.currency,
+        ),
+        currency: calculation.currency,
         raw_offer: offer,
-        expires_at: typeof offer.expires_at === "string" ? offer.expires_at : null,
+        expires_at: calculation.expiresAt,
       })
       .eq("id", storedOffer.id);
-    if (updateError) throw new Error(updateError.message);
+    if (updateError) throw new Error("Unable to refresh the selected fare.");
 
-    const changed = Math.abs(oldPrice - newPrice) >= 0.005;
+    const changed = parsed.data.expectedTotalMinor != null &&
+      parsed.data.expectedTotalMinor !== calculation.customerSnapshot.finalTotalMinor;
+
     return NextResponse.json({
-      status: changed ? "price_changed" : "confirmed",
-      oldPrice: oldPrice.toFixed(2),
-      newPrice: newPrice.toFixed(2),
-      currency: String(offer.total_currency || "").toUpperCase(),
+      status: changed ? "price_changed" : "confirmation_required",
+      calculationKey: calculation.calculationKey,
+      price: calculation.customerSnapshot,
+      expiresAt: calculation.expiresAt,
     });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "Unable to validate fare.";
-    console.error("Duffel fare validation failed", { message });
-    const status = message === "Unauthorized" ? 401 : 502;
+    const unauthorized = error instanceof Error && error.message === "Unauthorized";
+    console.error("Duffel fare validation failed", {
+      code: unauthorized ? "unauthorized" : "provider_validation_failed",
+    });
     return NextResponse.json(
-      { message: status === 401 ? "Authentication required." : "Unable to validate this fare." },
-      { status },
+      { message: unauthorized ? "Authentication required." : "Unable to validate this fare right now." },
+      { status: unauthorized ? 401 : 502 },
     );
   }
 }

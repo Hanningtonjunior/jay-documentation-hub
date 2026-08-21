@@ -28,7 +28,7 @@ type DuffelEnvelope<T> = {
 };
 
 type DuffelFetchOptions = {
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PATCH";
   body?: Record<string, unknown>;
   retryGet?: boolean;
 };
@@ -161,6 +161,17 @@ export async function getDuffelOffer(offerId: string, includeServices = false) {
 export async function getDuffelSeatMaps(offerId: string) {
   return duffelFetch<unknown[]>(
     `/air/seat_maps?offer_id=${encodeURIComponent(offerId)}`,
+  );
+}
+
+export async function updateDuffelOfferPassenger(
+  offerId: string,
+  passengerId: string,
+  payload: Record<string, unknown>,
+) {
+  return duffelFetch<Record<string, unknown>>(
+    `/air/offers/${encodeURIComponent(offerId)}/passengers/${encodeURIComponent(passengerId)}`,
+    { method: "PATCH", body: payload },
   );
 }
 

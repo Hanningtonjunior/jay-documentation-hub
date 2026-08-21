@@ -104,12 +104,18 @@ export async function POST(request: NextRequest) {
     }
 
     const customerOffers = offers.map((offer) => {
-      const price = calculateFlightPrice(Number(offer.total_amount));
+      const currency = String(offer.total_currency || "").toUpperCase();
+      const price = calculateFlightPrice(String(offer.total_amount || ""), process.env, currency);
       return {
-        ...offer,
-        supplier_amount: price.supplierAmount.toFixed(2),
+        id: offer.id,
+        owner: offer.owner,
+        slices: offer.slices,
+        passengers: offer.passengers,
+        expires_at: offer.expires_at,
+        conditions: offer.conditions,
+        payment_requirements: offer.payment_requirements,
         total_amount: price.customerAmount.toFixed(2),
-        markup_amount: price.markupAmount.toFixed(2),
+        total_currency: currency,
       };
     });
 

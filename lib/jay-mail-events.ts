@@ -52,6 +52,7 @@ export type JayMailEventVariables = {
   "document.uploaded": {
     documentType: string;
     documentId: string;
+    documentUrl?: string;
   };
   "payment.received": {
     amount: number;
@@ -74,6 +75,10 @@ export type JayMailEventVariables = {
     amount?: string;
     currency?: string;
     bookingUrl: string;
+    itineraryUrl?: string;
+    ticketUrl?: string | null;
+    invoiceNumber?: string;
+    invoiceUrl?: string;
     supportContact: string;
   };
   "visa.application_created": {
@@ -94,6 +99,8 @@ export type JayMailEventVariables = {
   };
   "invoice.created": {
     invoiceId: string;
+    invoiceNumber?: string;
+    invoiceUrl?: string;
     description: string;
     amount: number;
     currency: string;

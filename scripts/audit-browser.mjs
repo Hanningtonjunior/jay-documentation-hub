@@ -9,6 +9,11 @@ const publicRoutes = [
   "/portal/login", "/admin/login", "/admin/reset-password", "/privacy-policy",
   "/terms-of-service", "/cookie-policy", "/refund-policy",
   "/pricing", "/portal/reset-password",
+  "/policies", "/policies/booking-ticketing", "/policies/pricing-taxes-service-fees",
+  "/policies/payment", "/policies/cancellation-changes-refunds", "/policies/airline-supplier-terms",
+  "/policies/baggage-ancillaries", "/policies/travel-documents-responsibility", "/policies/document-security-retention",
+  "/policies/subscriptions-business-email", "/policies/privacy", "/policies/cookies", "/policies/terms",
+  "/policies/complaints-support", "/policies/accessibility",
 ];
 
 const browser = await chromium.launch({ executablePath, headless: true, args: ["--disable-gpu", "--no-first-run"] });
@@ -26,8 +31,7 @@ try {
   }
 
   await page.goto(`${baseUrl}/`, { waitUntil: "domcontentloaded", timeout: 120_000 });
-  await page.getByRole("tab", { name: "Services" }).click();
-  await expectHref(page.getByRole("link", { name: "View services" }), "/services");
+  await expectHref(page.getByRole("link", { name: "Search Flights", exact: true }).first(), "/flights/search");
 
   await page.goto(`${baseUrl}/flights/search`, { waitUntil: "domcontentloaded", timeout: 120_000 });
   assert.equal(await page.getByRole("button", { name: "Multi City" }).count(), 0, "Unimplemented multi-city control is visible");
@@ -56,6 +60,8 @@ try {
   await mobile.getByRole("dialog", { name: "Mobile navigation" }).waitFor({ timeout: 60_000 });
   await mobile.getByRole("button", { name: "Close menu" }).click();
   await mobile.getByRole("dialog", { name: "Mobile navigation" }).waitFor({ state: "detached" });
+  await mobile.waitForTimeout(50);
+  assert.equal(await mobile.evaluate(() => document.activeElement?.getAttribute("aria-label")), "Open navigation menu");
   await mobile.close();
 
   assert.deepEqual(pageErrors, [], `Browser page errors:\n${pageErrors.join("\n")}`);

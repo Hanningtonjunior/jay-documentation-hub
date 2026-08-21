@@ -9,6 +9,7 @@ import {
 import { validateHubStagingEnvironment } from "@/lib/hub-staging-environment";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { cloudmersiveScannerConfigured } from "@/lib/malware-scanner";
+import { amountToMinor } from "@/lib/flight-money";
 
 const expectedServiceSlugs = [
   "flights",
@@ -31,11 +32,9 @@ function failureCode(error: unknown) {
 }
 
 function expectedMinorAmount(amount: unknown, currency: unknown) {
-  const numeric = Number(amount);
   const code = String(currency || "").toUpperCase();
-  if (!Number.isFinite(numeric) || !/^[A-Z]{3}$/.test(code)) return null;
-  const zeroDecimal = new Set(["BIF", "CLP", "DJF", "GNF", "JPY", "KMF", "KRW", "MGA", "PYG", "RWF", "UGX", "VND", "VUV", "XAF", "XOF", "XPF"]);
-  return Math.round(numeric * (zeroDecimal.has(code) ? 1 : 100));
+  if ((typeof amount !== "string" && typeof amount !== "number") || !/^[A-Z]{3}$/.test(code)) return null;
+  try { return amountToMinor(amount, code); } catch { return null; }
 }
 
 async function checkJayMailHealth() {
@@ -66,12 +65,17 @@ async function checkJayMailHealth() {
 async function checkDatabase() {
   try {
     const supabase = createSupabaseAdminClient();
-    const [services, plans, subscriptions, serviceRequests, documents] = await Promise.all([
+    const [services, plans, subscriptions, serviceRequests, documents, correctedBookings, correctedInvoices, bookingArtifacts, policyVersions, refundabilityRules] = await Promise.all([
       supabase.from("services").select("slug,status,display_order").in("slug", [...expectedServiceSlugs]),
       supabase.from("plans").select("code,status,price_monthly,price_yearly,currency,stripe_price_monthly_id,stripe_price_yearly_id").in("code", [...paidPlanCodes]),
       supabase.from("subscriptions").select("id").limit(1),
       supabase.from("service_requests").select("id").limit(1),
       supabase.from("documents").select("id,malware_scan_status,retention_until").limit(1),
+      supabase.from("flight_bookings").select("id,payment_status,booking_status,ticket_status,price_snapshot,accepted_policy_version").limit(1),
+      supabase.from("invoices").select("id,invoice_number,payment_status,invoice_status,issued_at").limit(1),
+      supabase.from("booking_artifacts").select("id,artifact_type,status").limit(1),
+      supabase.from("policy_versions").select("slug,version,status").eq("status", "published"),
+      supabase.from("refundability_rules").select("id,status,platform_risk_classification").limit(1),
     ]);
     const errors = {
       services: services.error ? failureCode(services.error) : null,
@@ -79,14 +83,23 @@ async function checkDatabase() {
       subscriptions: subscriptions.error ? failureCode(subscriptions.error) : null,
       serviceRequests: serviceRequests.error ? failureCode(serviceRequests.error) : null,
       documents: documents.error ? failureCode(documents.error) : null,
+      correctedBookings: correctedBookings.error ? failureCode(correctedBookings.error) : null,
+      correctedInvoices: correctedInvoices.error ? failureCode(correctedInvoices.error) : null,
+      bookingArtifacts: bookingArtifacts.error ? failureCode(bookingArtifacts.error) : null,
+      policyVersions: policyVersions.error ? failureCode(policyVersions.error) : null,
+      refundabilityRules: refundabilityRules.error ? failureCode(refundabilityRules.error) : null,
     };
     const serviceSlugs = new Set((services.data || []).map((service) => service.slug));
     const serviceCatalogComplete = expectedServiceSlugs.every((slug) => serviceSlugs.has(slug));
-    const migrationsApplied = Object.values(errors).every((code) => code === null) && serviceCatalogComplete;
+    const publishedPolicyCount = new Set((policyVersions.data || []).map((policy) => policy.slug)).size;
+    const productCorrectionReady = publishedPolicyCount === 14;
+    const migrationsApplied = Object.values(errors).every((code) => code === null) && serviceCatalogComplete && productCorrectionReady;
     return {
       migrationsApplied,
       serviceCatalogCount: serviceSlugs.size,
       serviceCatalogComplete,
+      productCorrectionReady,
+      publishedPolicyCount,
       errors,
       plans: plans.data || [],
     };
@@ -95,6 +108,8 @@ async function checkDatabase() {
       migrationsApplied: false,
       serviceCatalogCount: 0,
       serviceCatalogComplete: false,
+      productCorrectionReady: false,
+      publishedPolicyCount: 0,
       errors: { connection: failureCode(error) },
       plans: [] as Array<Record<string, unknown>>,
     };
@@ -182,7 +197,7 @@ export async function runStagingPreflight(environment: NodeJS.ProcessEnv = proce
     deploymentEnvironment: { ready: environment.DEPLOYMENT_ENV?.trim() === "staging", requiredValue: "staging" },
     hubSupabaseIdentity: { ready: identityMatches, expectedProjectConfigured: Boolean(hub.expectedProjectRef), publicProjectMatches: hub.publicProjectMatches, databaseProjectMatches: hub.databaseProjectMatches, anonKeyProjectMatches: hub.anonKeyProjectMatches, serviceKeyProjectMatches: hub.serviceKeyProjectMatches },
     isolatedHubDatabase: { ready: isolatedDatabase },
-    migrations: { ready: database.migrationsApplied, serviceCatalogCount: database.serviceCatalogCount, serviceCatalogComplete: database.serviceCatalogComplete, errors: database.errors },
+    migrations: { ready: database.migrationsApplied, serviceCatalogCount: database.serviceCatalogCount, serviceCatalogComplete: database.serviceCatalogComplete, productCorrectionReady: database.productCorrectionReady, publishedPolicyCount: database.publishedPolicyCount, errors: database.errors },
     stripeTestMode: { ready: stripe.testMode },
     duffelTestMode: { ready: environment.DUFFEL_ACCESS_TOKEN?.startsWith("duffel_test_") === true },
     jayMail,

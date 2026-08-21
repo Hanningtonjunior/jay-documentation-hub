@@ -20,7 +20,7 @@ export default async function PortalBookingsPage() {
   const supabase = createSupabaseAdminClient();
   const { data: bookings, error } = await supabase
     .from("flight_bookings")
-    .select("id, airline, origin, destination, departure, booking_reference, ticket_numbers, customer_amount, currency, status, cancellation_status, refund_status, created_at")
+    .select("id, airline, origin, destination, departure, booking_reference, ticket_numbers, customer_amount, currency, status, payment_status, booking_status, ticket_status, cancellation_status, refund_status, created_at")
     .eq("user_id", user.id)
     .order("created_at", { ascending: false });
 
@@ -50,13 +50,17 @@ export default async function PortalBookingsPage() {
                         {[booking.origin, booking.destination].filter(Boolean).join(" → ") || "Itinerary pending"}
                       </p>
                     </div>
-                    <Badge variant="outline">{String(booking.status).replaceAll("_", " ")}</Badge>
+                    <div className="flex flex-wrap gap-2">
+                      <Badge variant="outline">Payment: {String(booking.payment_status).replaceAll("_", " ")}</Badge>
+                      <Badge variant="outline">Booking: {String(booking.booking_status).replaceAll("_", " ")}</Badge>
+                      <Badge variant="outline">Ticket: {String(booking.ticket_status).replaceAll("_", " ")}</Badge>
+                    </div>
                   </div>
                 </CardHeader>
                 <CardContent className="grid gap-4 sm:grid-cols-4">
                   <div><p className="text-xs uppercase text-slate-500">Departure</p><p className="mt-1 font-medium">{displayDate(booking.departure)}</p></div>
                   <div><p className="text-xs uppercase text-slate-500">Booking reference</p><p className="mt-1 font-medium">{booking.booking_reference || "Pending"}</p></div>
-                  <div><p className="text-xs uppercase text-slate-500">Amount paid</p><p className="mt-1 font-medium">{booking.currency} {Number(booking.customer_amount).toFixed(2)}</p></div>
+                  <div><p className="text-xs uppercase text-slate-500">{["paid", "refund_pending", "partially_refunded", "refunded"].includes(booking.payment_status) ? "Amount paid" : "Total payable"}</p><p className="mt-1 font-medium">{booking.currency} {Number(booking.customer_amount).toFixed(2)}</p></div>
                   <div className="sm:text-right"><Button asChild size="sm"><Link href={`/portal/bookings/${booking.id}`}>View booking</Link></Button></div>
                 </CardContent>
               </Card>

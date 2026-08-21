@@ -15,9 +15,9 @@ interface NavButtonProps {
 
 const intentStyles: Record<NavAction["intent"], { base: string; scrolled: string }> = {
   primary: {
-    base: "bg-gradient-to-r from-brand-500 to-brand-700 text-white shadow-[0_8px_30px_-6px_rgba(21,92,245,0.6)] hover:shadow-[0_12px_36px_-4px_rgba(21,92,245,0.75)] hover:-translate-y-px",
+    base: "border border-white/25 bg-gradient-to-r from-brand-500 to-brand-700 text-white shadow-[0_8px_30px_-6px_rgba(21,92,245,0.6)] hover:shadow-[0_12px_36px_-4px_rgba(21,92,245,0.75)] hover:-translate-y-px active:translate-y-0 active:scale-[0.98]",
     scrolled:
-      "bg-gradient-to-r from-brand-500 to-brand-700 text-white shadow-[0_8px_28px_-6px_rgba(21,92,245,0.5)] hover:shadow-[0_12px_34px_-4px_rgba(21,92,245,0.7)] hover:-translate-y-px",
+      "border border-brand-700/20 bg-gradient-to-r from-brand-500 to-brand-700 text-white shadow-[0_8px_28px_-6px_rgba(21,92,245,0.5)] hover:shadow-[0_12px_34px_-4px_rgba(21,92,245,0.7)] hover:-translate-y-px active:translate-y-0 active:scale-[0.98]",
   },
   secondary: {
     base: "bg-white/15 text-white ring-1 ring-inset ring-white/30 backdrop-blur-sm hover:bg-white/25",

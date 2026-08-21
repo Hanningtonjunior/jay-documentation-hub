@@ -94,7 +94,8 @@ const preflightSource = read("lib/staging-preflight.ts");
 for (const requiredCheck of ["deploymentEnvironment", "hubSupabaseIdentity", "isolatedHubDatabase", "migrations", "stripeTestMode", "duffelTestMode", "jayMail", "documentScanner", "stripeRecurringPrices"]) {
   assert.ok(preflightSource.includes(requiredCheck), `Staging preflight check missing: ${requiredCheck}`);
 }
-assert.match(preflightSource, /supported_scanner_adapter_not_implemented/);
+assert.match(preflightSource, /cloudmersive_ready/);
+assert.match(preflightSource, /unsupported_scanner_adapter/);
 assert.match(preflightSource, /configuredTemplateCount/);
 assert.match(preflightSource, /mappingsComplete/);
 const hubStaging = loadTypeScriptModule("lib/hub-staging-environment.ts");

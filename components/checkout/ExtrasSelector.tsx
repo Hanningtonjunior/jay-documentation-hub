@@ -38,12 +38,18 @@ export default function ExtrasSelector() {
         ]);
         const serviceData = (await serviceResponse.json().catch(() => ({}))) as { services?: unknown[]; message?: string };
         const seatData = (await seatResponse.json().catch(() => ({}))) as { seatMaps?: unknown[] };
-        setServices(Array.isArray(serviceData.services) ? serviceData.services.filter(isService) : []);
+        const availableServices = Array.isArray(serviceData.services) ? serviceData.services.filter(isService) : [];
+        setServices(availableServices);
         setSeatMapCount(Array.isArray(seatData.seatMaps) ? seatData.seatMaps.length : 0);
         if (!serviceResponse.ok && serviceData.message) setMessage(serviceData.message);
         try {
           const stored: unknown = JSON.parse(sessionStorage.getItem("selectedAirlineServiceIds") || "[]");
-          if (Array.isArray(stored)) setSelected(stored.filter((id): id is string => typeof id === "string"));
+          if (Array.isArray(stored)) {
+            const availableIds = new Set(availableServices.map((service) => service.id));
+            const validStoredIds = stored.filter((id): id is string => typeof id === "string" && availableIds.has(id));
+            setSelected(validStoredIds);
+            sessionStorage.setItem("selectedAirlineServiceIds", JSON.stringify(validStoredIds));
+          }
         } catch { sessionStorage.removeItem("selectedAirlineServiceIds"); }
       } catch {
         setMessage("Airline extras are currently unavailable. This does not block booking.");
@@ -77,7 +83,7 @@ export default function ExtrasSelector() {
               <input type="checkbox" checked={selected.includes(service.id)} onChange={() => toggle(service.id)} aria-label={`Select ${(service.type || "airline service").replaceAll("_", " ")}`} />
               <div>
                 <p className="font-semibold capitalize">{service.metadata?.designator ? `Seat ${service.metadata.designator}` : (service.type || service.metadata?.type || "airline service").replaceAll("_", " ")}</p>
-                {service.passenger_id ? <p className="text-xs text-slate-500">For passenger {service.passenger_id}</p> : null}
+                {service.passenger_id ? <p className="text-xs text-slate-500">Assigned to the traveller shown in the final review</p> : null}
               </div>
               <p className="font-semibold">
                 {service.total_amount ? `${service.total_currency || ""} ${service.total_amount}` : "Price from airline"}
@@ -99,7 +105,7 @@ export default function ExtrasSelector() {
         <p className="mt-4 text-sm text-slate-600">
           {seatMapCount > 0
             ? `${seatMapCount} seat map(s) are available, but no seat is treated as selected until airline confirmation.`
-            : "Seat selection is unavailable for this itinerary and does not block booking."}
+            : "Seat selection: Not supported by this airline for this itinerary. This does not block booking."}
         </p>
       ) : null}
     </div>

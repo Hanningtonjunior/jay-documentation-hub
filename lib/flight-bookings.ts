@@ -11,6 +11,7 @@ import { jayMailIdempotency, sendJayMailEvent } from "@/lib/jay-mail-events";
 import { auditLog } from "@/lib/logging";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { siteUrl } from "@/lib/utils";
+import { amountToMinor, formatMinorAmount } from "@/lib/flight-money";
 export { calculateFlightPrice, flightMarkupPercent, roundCurrency, stripeMinorAmount } from "@/lib/flight-money";
 
 const datePattern = /^\d{4}-\d{2}-\d{2}$/;
@@ -30,8 +31,21 @@ export const checkoutPassengerSchema = z
     countryOfIssue: z.string().trim().max(80).optional(),
     contactEmail: z.string().trim().email(),
     contactPhone: z.string().trim().min(7).max(30),
+    mealPreference: z.string().trim().max(80).optional(),
+    specialAssistance: z.string().trim().max(240).optional(),
+    loyaltyAirlineIataCode: z.string().trim().regex(/^[A-Za-z0-9]{2}$/).or(z.literal("")).optional(),
+    loyaltyNumber: z.string().trim().max(40).optional(),
   })
-  .passthrough();
+  .passthrough()
+  .superRefine((passenger, context) => {
+    if (Boolean(passenger.loyaltyAirlineIataCode) !== Boolean(passenger.loyaltyNumber)) {
+      context.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: "Loyalty airline code and account number must be provided together.",
+        path: [passenger.loyaltyAirlineIataCode ? "loyaltyNumber" : "loyaltyAirlineIataCode"],
+      });
+    }
+  });
 
 export type CheckoutPassenger = z.infer<typeof checkoutPassengerSchema>;
 
@@ -62,9 +76,19 @@ export type FlightBookingRecord = JsonRecord & {
   markup_amount: number | string;
   currency: string;
   status: string;
+  payment_status?: string;
+  booking_status?: string;
+  ticket_status?: string;
   raw_offer: JsonRecord;
   raw_order?: JsonRecord | null;
   ancillary_payload?: JsonRecord[] | null;
+  confirmed_ancillary_payload?: JsonRecord[] | null;
+  price_snapshot?: JsonRecord | null;
+  customer_price_snapshot?: JsonRecord | null;
+  fare_condition_snapshot?: JsonRecord | null;
+  preference_payload?: JsonRecord[] | null;
+  accepted_policy_version?: string | null;
+  accepted_policy_at?: string | null;
   booking_error?: JsonRecord | null;
   confirmation_email_sent_at?: string | null;
   cancellation_status?: string | null;
@@ -103,14 +127,6 @@ function text(value: unknown) {
 
 function array(value: unknown) {
   return Array.isArray(value) ? value : [];
-}
-
-function numericAmount(value: unknown, label: string) {
-  const amount = Number(value);
-  if (!Number.isFinite(amount) || amount < 0) {
-    throw new FlightBookingError("invalid_amount", `${label} is invalid.`);
-  }
-  return amount;
 }
 
 const countryCodeAliases: Record<string, string> = {
@@ -277,6 +293,16 @@ export function buildDuffelPassengers(
       gender: passenger.gender === "Male" ? "m" : "f",
       email: passenger.contactEmail,
       phone_number: normalizeE164(passenger.contactPhone),
+      ...(passenger.loyaltyAirlineIataCode && passenger.loyaltyNumber
+        ? {
+            loyalty_programme_accounts: [
+              {
+                airline_iata_code: passenger.loyaltyAirlineIataCode.toUpperCase(),
+                account_number: passenger.loyaltyNumber,
+              },
+            ],
+          }
+        : {}),
       ...(identityDocuments ? { identity_documents: identityDocuments } : {}),
     };
   });
@@ -357,14 +383,22 @@ async function sendBookingConfirmation(booking: FlightBookingRecord, idempotency
   const passengers = z.array(checkoutPassengerSchema).parse(booking.passenger_payload);
   const firstPassenger = passengers[0];
   const ticketNumbers = booking.ticket_numbers || [];
+  const supabase = createSupabaseAdminClient();
+  const { data: invoice } = await supabase
+    .from("invoices")
+    .select("invoice_number")
+    .eq("id", booking.invoice_id)
+    .maybeSingle();
+  const publicReference = booking.booking_reference || "Booking confirmed";
+  const invoiceNumber = invoice?.invoice_number || "Invoice available in your dashboard";
 
   const result = await sendJayMailEvent({
     event: "flight.booked",
     to: booking.customer_email,
     variables: {
-      bookingId: booking.id,
-      orderId: booking.duffel_order_id || "",
-      status: booking.status,
+      bookingId: publicReference,
+      orderId: "",
+      status: booking.booking_status || booking.status,
       customerName: `${firstPassenger.firstName} ${firstPassenger.lastName}`,
       route: [booking.origin, booking.destination].filter(Boolean).join(" → "),
       airline: booking.airline || "",
@@ -376,13 +410,16 @@ async function sendBookingConfirmation(booking: FlightBookingRecord, idempotency
       amount: Number(booking.customer_amount).toFixed(2),
       currency: booking.currency,
       bookingUrl: siteUrl(`/portal/bookings/${booking.id}`),
+      itineraryUrl: siteUrl(`/api/bookings/${booking.id}/itinerary`),
+      ticketUrl: ticketNumbers.length ? siteUrl(`/api/bookings/${booking.id}/e-ticket`) : null,
+      invoiceNumber,
+      invoiceUrl: siteUrl(`/api/bookings/${booking.id}/invoice`),
       supportContact: company.email,
     },
     idempotencyKey,
   });
 
   if (result.accepted) {
-    const supabase = createSupabaseAdminClient();
     await supabase
       .from("flight_bookings")
       .update({ confirmation_email_sent_at: new Date().toISOString() })
@@ -444,20 +481,20 @@ export async function fulfillFlightBooking(bookingId: string) {
 
   try {
     const latestOffer = await getDuffelOffer(booking.duffel_offer_id, true);
-    const latestAmount = numericAmount(latestOffer.total_amount, "Duffel supplier amount");
-    const expectedAmount = numericAmount(booking.supplier_amount, "Stored supplier amount");
     const latestCurrency = text(latestOffer.total_currency).toUpperCase();
+    const latestOfferMinor = amountToMinor(text(latestOffer.total_amount), latestCurrency);
+    const expectedMinor = amountToMinor(booking.supplier_amount, booking.currency);
     const selectedAncillaries = array(booking.ancillary_payload).map(record);
     const currentServices = array(latestOffer.available_services).map(record);
     const validatedAncillaries = selectedAncillaries.map((selected) => currentServices.find((service) => text(service.id) === text(selected.id))).filter((service): service is JsonRecord => Boolean(service));
     if (validatedAncillaries.length !== selectedAncillaries.length) throw new FlightBookingError("ancillary_unavailable_after_payment", "Payment was received, but an airline service is no longer available.");
-    const ancillaryTotal = validatedAncillaries.reduce((sum, service) => {
+    const ancillaryMinor = validatedAncillaries.reduce((sum, service) => {
       if (text(service.total_currency).toUpperCase() !== latestCurrency) throw new FlightBookingError("ancillary_currency_mismatch", "An airline service currency changed before booking.");
-      return sum + numericAmount(service.total_amount, "Airline service amount");
+      return sum + amountToMinor(text(service.total_amount), latestCurrency);
     }, 0);
 
     if (
-      Math.abs(latestAmount + ancillaryTotal - expectedAmount) >= 0.005 ||
+      latestOfferMinor + ancillaryMinor !== expectedMinor ||
       latestCurrency !== booking.currency.toUpperCase()
     ) {
       throw new FlightBookingError(
@@ -475,7 +512,7 @@ export async function fulfillFlightBooking(bookingId: string) {
       payments: [
         {
           type: "balance",
-          amount: expectedAmount.toFixed(2),
+          amount: formatMinorAmount(expectedMinor, latestCurrency),
           currency: latestCurrency,
         },
       ],
@@ -541,10 +578,40 @@ export async function fulfillFlightBooking(bookingId: string) {
     }
 
     try {
+      const { data: invoice } = await supabase
+        .from("invoices")
+        .select("invoice_number")
+        .eq("id", persisted.invoice_id)
+        .single();
+      await sendJayMailEvent({
+        event: "invoice.created",
+        to: persisted.customer_email,
+        variables: {
+          invoiceId: invoice?.invoice_number || "Invoice",
+          invoiceNumber: invoice?.invoice_number || "Invoice",
+          description: "Flight booking",
+          amount: Number(persisted.customer_amount),
+          currency: persisted.currency,
+          invoiceUrl: siteUrl(`/api/bookings/${persisted.id}/invoice`),
+        },
+        idempotencyKey: jayMailIdempotency.invoiceCreated(persisted.invoice_id),
+      });
       await sendBookingConfirmation(
         persisted,
         jayMailIdempotency.flightBooked(persisted.id),
       );
+      if ((persisted.ticket_numbers || []).length) {
+        await sendJayMailEvent({
+          event: "status.updated",
+          to: persisted.customer_email,
+          variables: {
+            referenceId: persisted.booking_reference || "Booking",
+            status: "Ticket issued",
+            context: `Your e-ticket is available securely at ${siteUrl(`/portal/bookings/${persisted.id}`)}.`,
+          },
+          idempotencyKey: jayMailIdempotency.statusUpdated("flight-ticket", persisted.id, "ticketed"),
+        });
+      }
     } catch (error) {
       // The airline order is already durable. Email delivery must never roll the
       // booking or invoice back to a pending fulfillment state.
@@ -561,13 +628,16 @@ export async function fulfillFlightBooking(bookingId: string) {
       .from("flight_bookings")
       .update({
         status: "payment_received_booking_pending",
+        payment_status: "paid",
+        booking_status: safeError.outcome_may_be_ambiguous ? "manual_review" : "booking_failed",
+        ticket_status: "not_issued",
         booking_error: safeError,
       })
       .eq("id", booking.id)
       .is("duffel_order_id", null);
     await supabase
       .from("invoices")
-      .update({ status: "payment_received_booking_pending" })
+      .update({ status: "paid", payment_status: "paid", invoice_status: "draft" })
       .eq("id", booking.invoice_id)
       .neq("status", "ticketed");
     await supabase.from("duffel_orders").upsert(
@@ -593,9 +663,23 @@ export async function fulfillFlightBooking(bookingId: string) {
 }
 
 export function publicBooking(booking: FlightBookingRecord) {
+  const paymentStatus = booking.payment_status || (booking.status === "paid" || booking.status === "booked" || booking.status === "ticketed" ? "paid" : "pending");
+  const bookingStatus = booking.booking_status || (booking.duffel_order_id ? "booked" : "payment_pending");
+  const ticketStatus = booking.ticket_status || ((booking.ticket_numbers || []).length ? "ticketed" : booking.duffel_order_id ? "pending" : "not_issued");
+  const verifiedPaid = ["paid", "refund_pending", "partially_refunded", "refunded"].includes(paymentStatus);
+  const requestedServices = array(booking.ancillary_payload).map(record).map((service) => ({
+    type: text(service.type) || "airline service",
+    designator: text(service.designator) || null,
+    amount: text(service.totalAmount) || null,
+    currency: text(service.currency) || booking.currency,
+    status: "requested" as const,
+  }));
   return {
     id: booking.id,
     status: booking.status,
+    paymentStatus,
+    bookingStatus,
+    ticketStatus,
     airline: booking.airline,
     origin: booking.origin,
     destination: booking.destination,
@@ -607,12 +691,18 @@ export function publicBooking(booking: FlightBookingRecord) {
       firstName: passenger.firstName,
       lastName: passenger.lastName,
       passengerType: passenger.passengerType,
+      mealPreference: passenger.mealPreference || null,
+      specialAssistance: passenger.specialAssistance || null,
+      preferenceStatus: "Requested, not guaranteed",
     })),
     bookingReference: booking.booking_reference,
     ticketNumbers: booking.ticket_numbers || [],
-    amountPaid: Number(booking.customer_amount),
+    amountPaid: verifiedPaid ? Number(booking.customer_amount) : null,
+    totalPayable: Number(booking.customer_amount),
     currency: booking.currency,
-    duffelOrderId: booking.duffel_order_id,
+    selectedExtras: requestedServices,
+    fareConditions: record(booking.customer_price_snapshot).fareConditions || null,
+    acceptedPolicyVersion: booking.accepted_policy_version || null,
     cancellationStatus: booking.cancellation_status,
     refundStatus: booking.refund_status,
     createdAt: booking.created_at,

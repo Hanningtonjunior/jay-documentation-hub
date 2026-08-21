@@ -486,7 +486,6 @@ const durableRouteChecks = [
   ["app/api/portal/documents/route.ts", '.from("documents")'],
   ["app/api/visa/applications/route.ts", '.from("visa_applications")'],
   ["app/api/contact/route.ts", '.from("contact_messages")'],
-  ["app/api/payments/checkout/route.ts", '.from("invoices")'],
 ];
 for (const [route, durableOperation] of durableRouteChecks) {
   const source = read(route);
@@ -500,6 +499,12 @@ for (const [route, durableOperation] of durableRouteChecks) {
     `${route} must perform its durable business operation before mail`,
   );
 }
+
+assert.doesNotMatch(
+  read("app/api/payments/checkout/route.ts"),
+  /sendJayMailEvent|sendInvoiceEmail/,
+  "checkout must not send an invoice or payment email before verified payment and booking",
+);
 
 const flightBookingSource = read("lib/flight-bookings.ts");
 const flightFulfillmentSource = flightBookingSource.slice(
@@ -540,7 +545,7 @@ const compatibleResponses = new Map([
   ["app/api/visa-request/route.ts", "Visa request received."],
   ["app/api/hotels/route.ts", "Hotel inquiry received."],
   ["app/api/travel-advisor/route.ts", "Advisor inquiry received."],
-  ["app/api/portal/documents/route.ts", "NextResponse.json({ id: data.id, scanStatus: \"pending\" })"],
+  ["app/api/portal/documents/route.ts", "scanStatus: finalScanStatus"],
   ["lib/stripe-webhooks.ts", "NextResponse.json({ received: true })"],
   ["app/api/flights/orders/route.ts", "booking: publicBooking(result.booking)"],
   ["app/api/visa/applications/route.ts", "NextResponse.json({ data: application })"],

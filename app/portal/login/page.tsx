@@ -74,6 +74,7 @@ export default function PortalLoginPage() {
             <Button type="submit" className="w-full" disabled={loading}>
               {loading ? "Please wait..." : mode === "register" ? "Create Account" : "Sign In"}
             </Button>
+            {mode === "register" ? <p className="text-xs leading-5 text-slate-500">By creating an account, you acknowledge the <Link className="underline" href="/policies/terms">Terms of Service</Link> and <Link className="underline" href="/policies/privacy">Privacy Policy</Link>.</p> : null}
             <div className="flex justify-between gap-4 text-sm"><button type="button" className="text-primary underline" onClick={() => { setMode(mode === "register" ? "signin" : "register"); setMessage(null); }}>{mode === "register" ? "Already registered? Sign in" : "Create an account"}</button><Link className="text-primary underline" href="/portal/reset-password">Forgot password?</Link></div>
             {message ? <p role="alert" className="text-sm text-red-600">{message}</p> : null}
           </form>

@@ -7,6 +7,8 @@ import { rateLimit } from "@/lib/rate-limit";
 import { hasValidOrigin } from "@/lib/security";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { scanDocumentForMalware } from "@/lib/malware-scanner";
+import { normalizeOptionalAssociationId } from "@/lib/document-associations";
+import { siteUrl } from "@/lib/utils";
 
 const allowedTypes = ["application/pdf", "image/jpeg", "image/png", "image/webp"];
 const allowedDocumentTypes = new Set(["Passport", "Passport Photo", "Civil ID / Residence Permit", "National ID", "Bank Statement", "Employment Letter", "Salary Certificate", "Travel Insurance Certificate", "Flight Itinerary", "Hotel Reservation", "Invitation Letter", "Sponsor Documents", "Birth Certificate", "Marriage Certificate", "Previous Visa", "Other"]);
@@ -33,8 +35,8 @@ export async function POST(request: NextRequest) {
   const file = formData.get("file");
   const documentType = String(formData.get("documentType") || "Other");
   const expiryDate = String(formData.get("expiryDate") || "") || null;
-  const travellerId = String(formData.get("travellerId") || "") || null;
-  const tripId = String(formData.get("tripId") || "") || null;
+  const travellerId = normalizeOptionalAssociationId(formData.get("travellerId"));
+  const tripId = normalizeOptionalAssociationId(formData.get("tripId"));
   if (!(file instanceof File)) return NextResponse.json({ message: "File is required." }, { status: 400 });
   const maxBytes = Number(process.env.MAX_UPLOAD_BYTES || 10485760);
   if (file.size <= 0 || file.size > maxBytes) return NextResponse.json({ message: `File must be between 1 byte and ${Math.ceil(maxBytes / 1048576)} MB.` }, { status: 400 });
@@ -60,15 +62,14 @@ export async function POST(request: NextRequest) {
     throw error;
   }
   if (expiryDate && !/^\d{4}-\d{2}-\d{2}$/.test(expiryDate)) return NextResponse.json({ message: "Invalid expiry date." }, { status: 400 });
-  if ((travellerId && !uuidPattern.test(travellerId)) || (tripId && !uuidPattern.test(tripId))) {
-    return NextResponse.json({ message: "Invalid document association." }, { status: 400 });
-  }
+  if (travellerId && !uuidPattern.test(travellerId)) return NextResponse.json({ message: "Select a valid traveller, or upload without linking to a traveller." }, { status: 400 });
+  if (tripId && !uuidPattern.test(tripId)) return NextResponse.json({ message: "Select a valid trip, or upload without linking to a trip." }, { status: 400 });
 
   const supabase = createSupabaseAdminClient();
   for (const [table, id] of [["travellers", travellerId], ["trips", tripId]] as const) {
     if (!id) continue;
     const { data: owned, error: ownershipError } = await supabase.from(table).select("id").eq("id", id).eq("user_id", user.id).maybeSingle();
-    if (ownershipError || !owned) return NextResponse.json({ message: "Document association not found." }, { status: 404 });
+    if (ownershipError || !owned) return NextResponse.json({ message: "This association is no longer available. Choose another, or upload without linking it." }, { status: 404 });
   }
   const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-").slice(-120) || "upload";
   const path = `${user.id}/${Date.now()}-${safeName}`;
@@ -117,7 +118,8 @@ export async function POST(request: NextRequest) {
       to: user.email,
       variables: {
         documentType,
-        documentId: data.id,
+        documentId: "Available in your secure document vault",
+        documentUrl: siteUrl("/portal"),
       },
       idempotencyKey: jayMailIdempotency.documentUploaded(data.id),
     });

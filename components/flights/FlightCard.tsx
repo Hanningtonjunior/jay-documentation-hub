@@ -14,8 +14,6 @@ export interface FlightOffer {
 
   total_currency?: string;
 
-  supplier_amount?: string;
-
   slices?: FlightSlice[];
   passengers?: FlightPassenger[];
   [key: string]: unknown;

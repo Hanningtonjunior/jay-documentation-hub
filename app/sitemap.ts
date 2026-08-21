@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { siteUrl } from "@/lib/utils";
+import { policies } from "@/lib/policies";
 
 const routes = [
   "",
@@ -15,10 +16,8 @@ const routes = [
   "/contact",
   "/blog",
   "/portal/login",
-  "/privacy-policy",
-  "/terms-of-service",
-  "/cookie-policy",
-  "/refund-policy"
+  "/policies",
+  ...policies.map((policy) => `/policies/${policy.slug}`)
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useCallback, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -31,6 +31,7 @@ const drawer = {
 function MobileMenuComponent({ isOpen, onClose }: MobileMenuProps) {
   const pathname = usePathname();
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
 
   // Close on route change.
   useEffect(() => {
@@ -48,6 +49,33 @@ function MobileMenuComponent({ isOpen, onClose }: MobileMenuProps) {
     }
   }, [isOpen]);
 
+  useEffect(() => {
+    if (!isOpen) return;
+    const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusableSelector = 'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])';
+    const focusTimer = window.setTimeout(() => drawerRef.current?.querySelector<HTMLElement>(focusableSelector)?.focus(), 0);
+    function containFocus(event: KeyboardEvent) {
+      if (event.key === "Escape") { event.preventDefault(); onClose(); return; }
+      const drawer = drawerRef.current;
+      if (event.key !== "Tab" || !drawer) return;
+      const controls = Array.from(drawer.querySelectorAll<HTMLElement>(focusableSelector));
+      if (!controls.length) return;
+      const first = controls[0];
+      const last = controls.at(-1)!;
+      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
+      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
+    }
+    document.addEventListener("keydown", containFocus);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.removeEventListener("keydown", containFocus);
+      window.setTimeout(() => {
+        const trigger = document.querySelector<HTMLElement>('button[aria-label="Open navigation menu"]');
+        (trigger || (previouslyFocused?.isConnected && previouslyFocused !== document.body ? previouslyFocused : null))?.focus();
+      }, 0);
+    };
+  }, [isOpen, onClose]);
+
   const toggle = useCallback(
     (id: string) => setExpandedId((prev) => (prev === id ? null : id)),
     [],
@@ -59,6 +87,7 @@ function MobileMenuComponent({ isOpen, onClose }: MobileMenuProps) {
         <>
           {/* Backdrop */}
           <motion.div
+            ref={drawerRef}
             key="mobile-backdrop"
             variants={backdrop}
             initial="hidden"
@@ -106,6 +135,7 @@ function MobileMenuComponent({ isOpen, onClose }: MobileMenuProps) {
                 </div>
               </Link>
               <button
+                autoFocus
                 type="button"
                 onClick={onClose}
                 aria-label="Close menu"

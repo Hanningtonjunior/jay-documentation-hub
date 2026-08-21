@@ -8,7 +8,7 @@ import { auditLog } from "@/lib/logging";
 import { createSupabaseAdminClient } from "@/lib/supabase";
 import { stripe } from "@/lib/stripe";
 import { reconcileStripeSubscription, reconcileSubscriptionCheckout } from "@/lib/stripe-subscriptions";
-import { stripeMinorAmount } from "@/lib/flight-bookings";
+import { minorToAmount } from "@/lib/flight-money";
 
 function paymentIntentId(session: Stripe.Checkout.Session) {
   if (typeof session.payment_intent === "string") return session.payment_intent;
@@ -51,18 +51,20 @@ async function processFlightPayment(event: Stripe.Event, session: Stripe.Checkou
 
   const { data: booking, error: readError } = await supabase
     .from("flight_bookings")
-    .select("customer_email, customer_amount, currency, invoice_id")
+    .select("customer_email, customer_amount, currency, invoice_id, invoices(invoice_number)")
     .eq("id", bookingId)
     .single();
   if (readError || !booking) throw new Error("Recorded flight booking could not be reloaded.");
 
+  const invoiceRelation = booking.invoices as unknown as { invoice_number?: string | null } | null;
+  const publicReference = invoiceRelation?.invoice_number || "Flight payment";
   await sendJayMailEvent({
     event: "payment.received",
     to: booking.customer_email,
     variables: {
       amount: Number(booking.customer_amount),
       currency: booking.currency,
-      reference: intentId || session.id,
+      reference: publicReference,
       description: "Flight booking payment",
     },
     idempotencyKey: jayMailIdempotency.paymentReceived(intentId || session.id),
@@ -113,7 +115,7 @@ async function processLegacyPayment(session: Stripe.Checkout.Session) {
     userId = invoice?.user_id || null;
     const { error } = await supabase
       .from("invoices")
-      .update({ status: "paid", stripe_payment_intent_id: providerReference })
+      .update({ status: "paid", payment_status: "paid", stripe_payment_intent_id: providerReference })
       .eq("id", invoiceId);
     if (error) throw new Error(`Invoice payment update failed: ${error.message}`);
   }
@@ -149,11 +151,11 @@ async function updateUnpaidCheckout(session: Stripe.Checkout.Session, status: "f
   const bookingId = session.metadata?.bookingId;
   const invoiceId = session.metadata?.invoiceId;
   if (bookingId) {
-    await supabase.from("flight_bookings").update({ status }).eq("id", bookingId)
+    await supabase.from("flight_bookings").update({ status, payment_status: status === "failed" ? "failed" : "pending", booking_status: "payment_pending" }).eq("id", bookingId)
       .in("status", ["draft", "payment_pending", "payment_processing"]);
   }
   if (invoiceId) {
-    await supabase.from("invoices").update({ status: status === "cancelled" ? "void" : "payment_failed" }).eq("id", invoiceId)
+    await supabase.from("invoices").update({ status: status === "cancelled" ? "void" : "payment_failed", payment_status: status === "failed" ? "failed" : "pending", invoice_status: status === "cancelled" ? "void" : "draft" }).eq("id", invoiceId)
       .in("status", ["open", "payment_pending"]);
   }
 }
@@ -169,13 +171,13 @@ async function reconcileRefund(refund: Stripe.Refund) {
   const { data: payment } = await supabase.from("payments").select("id, invoice_id, flight_booking_id, amount, amount_minor, currency")
     .eq("stripe_payment_intent_id", intentId).maybeSingle();
   if (!payment) return;
-  const refunded = stripeMinorAmount(1, payment.currency) === 1 ? succeededMinor : succeededMinor / 100;
+  const refunded = minorToAmount(succeededMinor, payment.currency);
   const full = succeededMinor >= Number(payment.amount_minor);
   const status = full ? "refunded" : succeededMinor > 0 ? "partially_refunded" : "paid";
   await Promise.all([
     supabase.from("payments").update({ status, refunded_amount: refunded, reconciliation_status: "reconciled" }).eq("id", payment.id),
-    payment.invoice_id ? supabase.from("invoices").update({ status, refunded_amount: refunded, reconciliation_status: "reconciled" }).eq("id", payment.invoice_id) : Promise.resolve(),
-    payment.flight_booking_id ? supabase.from("flight_bookings").update({ status: full ? "refunded" : status, refund_status: status }).eq("id", payment.flight_booking_id) : Promise.resolve(),
+    payment.invoice_id ? supabase.from("invoices").update({ status, payment_status: status, invoice_status: full ? "credited" : "issued", refunded_amount: refunded, reconciliation_status: "reconciled" }).eq("id", payment.invoice_id) : Promise.resolve(),
+    payment.flight_booking_id ? supabase.from("flight_bookings").update({ status: full ? "refunded" : status, payment_status: status, ticket_status: full ? "refunded" : undefined, refund_status: status }).eq("id", payment.flight_booking_id) : Promise.resolve(),
   ]);
 }
 

@@ -24,10 +24,10 @@ export function SiteFooter() {
           </div>
           <div className="mt-5 grid gap-2 border-t border-white/10 pt-4">
             {[
-              ["/privacy-policy", "Privacy Policy"],
-              ["/terms-of-service", "Terms of Service"],
-              ["/cookie-policy", "Cookie Policy"],
-              ["/refund-policy", "Refund Policy"]
+              ["/policies", "Policy & consumer information centre"],
+              ["/policies/privacy", "Privacy Policy"],
+              ["/policies/terms", "Terms of Service"],
+              ["/policies/cancellation-changes-refunds", "Cancellation & Refund Policy"]
             ].map(([href, label]) => (
               <Link key={href} href={href} className="text-sm text-blue-100 hover:text-white">
                 {label}

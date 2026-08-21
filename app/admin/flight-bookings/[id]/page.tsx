@@ -26,15 +26,16 @@ export default async function AdminFlightBookingDetail({ params }: Props) {
   if (error || !data) notFound();
   const booking = data as FlightBookingRecord;
 
-  const [invoiceResult, paymentResult, orderResult, auditResult] = await Promise.all([
+  const [invoiceResult, paymentResult, orderResult, auditResult, refundResult] = await Promise.all([
     supabase.from("invoices").select("*").eq("id", booking.invoice_id).maybeSingle(),
     supabase.from("payments").select("*").eq("flight_booking_id", booking.id).maybeSingle(),
     supabase.from("duffel_orders").select("*").eq("flight_booking_id", booking.id).maybeSingle(),
     supabase.from("audit_logs").select("*").eq("entity_table", "flight_bookings").eq("entity_id", booking.id).order("created_at", { ascending: false }).limit(50),
+    supabase.from("refund_calculations").select("*").eq("booking_id", booking.id).order("created_at", { ascending: false }).limit(1).maybeSingle(),
   ]);
 
   const ambiguous = Boolean(booking.booking_error?.outcome_may_be_ambiguous);
-  const canRetry = booking.status === "payment_received_booking_pending" && !booking.duffel_order_id && !ambiguous;
+  const canRetry = booking.payment_status === "paid" && ["booking_failed", "manual_review"].includes(booking.booking_status || "") && !booking.duffel_order_id && !ambiguous;
   const canResend = Boolean(booking.duffel_order_id);
   const passengers = Array.isArray(booking.passenger_payload) ? booking.passenger_payload : [];
 
@@ -65,7 +66,8 @@ export default async function AdminFlightBookingDetail({ params }: Props) {
             <CardHeader><CardTitle>Booking and itinerary</CardTitle></CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               {[
-                ["Status", booking.status], ["Airline", booking.airline], ["Route", [booking.origin, booking.destination].filter(Boolean).join(" → ")],
+                ["Payment state", booking.payment_status], ["Booking state", booking.booking_status], ["Ticket state", booking.ticket_status],
+                ["Airline", booking.airline], ["Route", [booking.origin, booking.destination].filter(Boolean).join(" → ")],
                 ["Departure", booking.departure], ["Arrival", booking.arrival], ["Flight numbers", booking.flight_numbers],
                 ["PNR", booking.booking_reference], ["Ticket numbers", booking.ticket_numbers], ["Duffel offer", booking.duffel_offer_id],
                 ["Duffel order", booking.duffel_order_id], ["Cancellation", booking.cancellation_status], ["Refund", booking.refund_status],
@@ -77,12 +79,25 @@ export default async function AdminFlightBookingDetail({ params }: Props) {
             <CardHeader><CardTitle>Payment and margin</CardTitle></CardHeader>
             <CardContent className="grid gap-4 sm:grid-cols-2">
               {[
-                ["Customer", booking.customer_email], ["Currency", booking.currency], ["Supplier amount", booking.supplier_amount],
-                ["Customer amount", booking.customer_amount], ["Markup / profit", booking.markup_amount], ["Invoice", booking.invoice_id],
+                ["Customer", booking.customer_email], ["Currency", booking.currency], ["Supplier fare + services", booking.supplier_amount],
+                ["Customer total", booking.customer_amount], ["Markup / margin", booking.markup_amount], ["Invoice number", invoiceResult.data?.invoice_number],
                 ["Stripe session", booking.stripe_session_id], ["Payment intent", booking.stripe_payment_intent_id],
-                ["Invoice status", invoiceResult.data?.status], ["Payment status", paymentResult.data?.status],
-                ["Duffel ledger status", orderResult.data?.status],
+                ["Invoice status", invoiceResult.data?.invoice_status || invoiceResult.data?.status], ["Payment reconciliation", paymentResult.data?.reconciliation_status || paymentResult.data?.status],
+                ["Duffel ledger status", orderResult.data?.status], ["Pricing rule (basis points)", booking.price_snapshot?.markupBasisPoints],
+                ["Supplier base", booking.price_snapshot?.supplierBaseMinor], ["Supplier taxes", booking.price_snapshot?.supplierTaxMinor],
+                ["Selected ancillary cost", booking.price_snapshot?.ancillaryMinor], ["Policy accepted", booking.accepted_policy_version],
               ].map(([label, item]) => <div key={String(label)}><p className="text-xs uppercase text-slate-500">{String(label)}</p><p className="mt-1 break-all font-medium">{value(item)}</p></div>)}
+            </CardContent>
+          </Card>
+
+          <Card className="lg:col-span-2">
+            <CardHeader><CardTitle>Refund calculation</CardTitle></CardHeader>
+            <CardContent className="grid gap-4 sm:grid-cols-3">
+              {refundResult.data ? [
+                ["Status", refundResult.data.status], ["Supplier funds returned", refundResult.data.supplier_returned_amount],
+                ["Supplier penalty", refundResult.data.supplier_penalty_amount], ["Third-party non-refundable", refundResult.data.third_party_nonrefundable_amount],
+                ["Jay non-refundable service fee", refundResult.data.jay_nonrefundable_service_fee_amount], ["Net customer refund", refundResult.data.customer_refund_amount],
+              ].map(([label, item]) => <div key={String(label)}><p className="text-xs uppercase text-slate-500">{String(label)}</p><p className="mt-1 font-medium">{value(item)} {refundResult.data?.currency || ""}</p></div>) : <p className="text-slate-600">No refund calculation has been recorded.</p>}
             </CardContent>
           </Card>
 
@@ -103,7 +118,11 @@ export default async function AdminFlightBookingDetail({ params }: Props) {
           {booking.booking_error ? (
             <Card className="lg:col-span-2">
               <CardHeader><CardTitle>Failure state</CardTitle></CardHeader>
-              <CardContent><pre className="overflow-x-auto rounded-xl bg-slate-950 p-4 text-xs text-slate-100">{JSON.stringify(booking.booking_error, null, 2)}</pre></CardContent>
+              <CardContent className="grid gap-3 sm:grid-cols-3">
+                <div><p className="text-xs uppercase text-slate-500">Provider</p><p>{value(booking.booking_error.provider)}</p></div>
+                <div><p className="text-xs uppercase text-slate-500">Code</p><p>{value(booking.booking_error.code)}</p></div>
+                <div><p className="text-xs uppercase text-slate-500">Manual reconciliation</p><p>{ambiguous ? "Required before retry" : "Not indicated"}</p></div>
+              </CardContent>
             </Card>
           ) : null}
 
