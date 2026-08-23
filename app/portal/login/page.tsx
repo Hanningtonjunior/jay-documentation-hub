@@ -1,7 +1,6 @@
 "use client";
 
-import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,12 +9,14 @@ import { Label } from "@/components/ui/label";
 import { createSupabaseBrowserClient } from "@/lib/supabase";
 
 export default function PortalLoginPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [mode, setMode] = useState<"signin" | "register">("signin");
+  const [hydrated, setHydrated] = useState(false);
+
+  useEffect(() => setHydrated(true), []);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
   event.preventDefault();
@@ -47,8 +48,7 @@ export default function PortalLoginPage() {
       (value): value is string => Boolean(value?.startsWith("/") && !value.startsWith("//")),
     ) || "/portal";
     sessionStorage.removeItem("redirectAfterLogin");
-    router.push(destination);
-    router.refresh();
+    window.location.replace(destination);
   } catch {
     setMessage("Unable to sign in right now. Check your connection and try again.");
   } finally {
@@ -71,7 +71,7 @@ export default function PortalLoginPage() {
               <Label htmlFor="password">Password</Label>
               <Input id="password" type="password" minLength={12} autoComplete={mode === "register" ? "new-password" : "current-password"} value={password} onChange={(event) => setPassword(event.target.value)} required />
             </div>
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button type="submit" className="w-full" disabled={loading || !hydrated}>
               {loading ? "Please wait..." : mode === "register" ? "Create Account" : "Sign In"}
             </Button>
             {mode === "register" ? <p className="text-xs leading-5 text-slate-500">By creating an account, you acknowledge the <Link className="underline" href="/policies/terms">Terms of Service</Link> and <Link className="underline" href="/policies/privacy">Privacy Policy</Link>.</p> : null}
