@@ -173,7 +173,7 @@ export function PopularDestinations() {
               transition={{ duration: 0.6, delay: 0.2 }}
               className="mt-4 max-w-2xl text-slate-500 leading-relaxed"
             >
-              Choose a destination to start a live flight search, or request hotel, visa-document and planning support.
+              Choose a destination to start a flight search, or request hotel, visa-document and planning support.
             </motion.p>
           </div>
           <motion.a
@@ -209,7 +209,7 @@ export function PopularDestinations() {
         <div className="mt-16 rounded-3xl bg-gradient-to-r from-blue-700 via-blue-600 to-sky-500 p-10 text-center text-white shadow-2xl">
           <h3 className="text-3xl font-bold">Ready for your next adventure?</h3>
           <p className="mt-3 max-w-2xl mx-auto text-blue-100">
-            Flights, hotels, visas and travel planning support in one place.
+            Flights, hotels, visas and expert travel planning—everything you need in one trusted platform.
           </p>
           <Link href="/consultation">
             <span className="inline-block mt-8 rounded-full bg-white px-8 py-4 font-semibold text-blue-700 transition hover:scale-105 cursor-pointer">
