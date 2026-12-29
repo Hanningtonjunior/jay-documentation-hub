@@ -6,7 +6,6 @@ import {
   MapPin,
   PhoneCall,
   Plane,
-  Settings,
   ShieldCheck,
   UserCircle,
 } from "lucide-react";
@@ -23,7 +22,7 @@ export const NAV_ITEMS: NavItem[] = [
         {
           heading: "Flight booking",
           links: [
-            { label: "Search live offers", href: "/flights/search", icon: Plane },
+            { label: "Search flight offers", href: "/flights/search", icon: Plane },
             { label: "Request agent support", href: "/flight-request", icon: Headset },
           ],
         },
@@ -36,8 +35,8 @@ export const NAV_ITEMS: NavItem[] = [
         },
       ],
       featured: {
-        title: "Secure flight checkout",
-        description: "Review live fare terms before starting Stripe Checkout.",
+        title: "Flight checkout",
+        description: "Review fare terms before starting Stripe Checkout.",
         href: "/flights/search",
         cta: "Search flights",
         gradient: "from-sky-500 to-brand-700",
@@ -45,7 +44,7 @@ export const NAV_ITEMS: NavItem[] = [
       },
     },
     mobileChildren: [
-      { label: "Search live offers", href: "/flights/search", icon: Plane },
+      { label: "Search flight offers", href: "/flights/search", icon: Plane },
       { label: "Request agent support", href: "/flight-request", icon: Headset },
     ],
   },
@@ -76,15 +75,6 @@ export const NAV_ITEMS: NavItem[] = [
 ];
 
 export const NAV_ACTIONS: NavAction[] = [
-  {
-    id: "admin",
-    label: "Admin",
-    href: "/admin",
-    icon: Settings,
-    intent: "ghost",
-    hideBelow: "lg",
-    ariaLabel: "Admin dashboard",
-  },
   {
     id: "portal",
     label: "User Portal",

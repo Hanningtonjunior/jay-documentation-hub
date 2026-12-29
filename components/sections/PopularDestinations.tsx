@@ -209,7 +209,7 @@ export function PopularDestinations() {
         <div className="mt-16 rounded-3xl bg-gradient-to-r from-blue-700 via-blue-600 to-sky-500 p-10 text-center text-white shadow-2xl">
           <h3 className="text-3xl font-bold">Ready for your next adventure?</h3>
           <p className="mt-3 max-w-2xl mx-auto text-blue-100">
-            Flights, hotels, visas and expert travel planning—everything you need in one trusted platform.
+            Flights, hotels, visas and travel planning support in one place.
           </p>
           <Link href="/consultation">
             <span className="inline-block mt-8 rounded-full bg-white px-8 py-4 font-semibold text-blue-700 transition hover:scale-105 cursor-pointer">

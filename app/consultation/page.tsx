@@ -20,7 +20,7 @@ export default function ConsultationPage() {
       <SectionHeading
         eyebrow="Consultation"
         title="Book a travel consultation"
-        description="Pay securely through Stripe once configured. The consultation fee is configurable from environment settings and the admin pricing table."
+        description="Tell us what you need help with and your preferred date. We will confirm the next steps and any fee before payment."
       />
       <div className="mx-auto mt-10 max-w-3xl">
         <LeadForm schema={consultationSchema} endpoint="/api/consultation" defaults={defaults} submitLabel="Submit Consultation Request">
