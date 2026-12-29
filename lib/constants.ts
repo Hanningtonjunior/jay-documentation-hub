@@ -1,7 +1,7 @@
 export const company = {
   name: "Jay Documentation Hub",
   tagline: "Your documents. Organized. Accessible. Anywhere.",
-  email: "hanningtonjunior@jaydocumentation.com",
+  email: "hanningtonjunior22@gmail.com",
   whatsapp: "+256774893707",
   markets: ["Uganda", "Kuwait", "UAE", "East Africa", "GCC countries"]
 };

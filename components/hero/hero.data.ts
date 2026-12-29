@@ -28,7 +28,7 @@ export const HERO_CONTENT: Record<HeroVariant, HeroContentConfig> = {
     headline: "Travel Beyond Borders",
     secondaryLines: ["Flights.", "Hotels.", "Visas.", "Travel Advisors."],
     description:
-      "Flights, hotels, visa assistance, travel documentation and expert advisors all in one trusted platform.",
+      "Flights, hotels, visa assistance, travel documentation and travel advisors in one place.",
     ctas: [
       { label: "Book Consultation", href: "/consultation", intent: "primary", icon: PhoneCall },
       { label: "Search Flights", href: "/flights/search", intent: "secondary", icon: Plane },
@@ -40,7 +40,7 @@ export const HERO_CONTENT: Record<HeroVariant, HeroContentConfig> = {
     headline: "Fly Smarter, Everywhere",
     secondaryLines: ["Economy.", "Business.", "First Class.", "Private."],
     description:
-      "Search current airline offers, review fare terms and complete a secure testable booking flow with support when needed.",
+      "Search airline offers, review fare terms before you book, and get support when needed.",
     ctas: [
       { label: "Search Flights", href: "/flights/search", intent: "primary", icon: Plane },
       { label: "Book Consultation", href: "/consultation", intent: "secondary", icon: PhoneCall },
@@ -52,7 +52,7 @@ export const HERO_CONTENT: Record<HeroVariant, HeroContentConfig> = {
     headline: "Sleep Somewhere Stunning",
     secondaryLines: ["Resorts.", "Boutiques.", "Villas.", "Suites."],
     description:
-      "Unlock 2M+ handpicked properties with exclusive member rates, instant confirmation and concierge care.",
+      "Tell us your dates, guests and budget and we will help find stays that fit. Confirmation depends on the property or supplier.",
     ctas: [
       { label: "Find Hotels", href: "/hotels", intent: "primary", icon: Hotel },
       { label: "Book Consultation", href: "/consultation", intent: "secondary", icon: PhoneCall },
@@ -64,7 +64,7 @@ export const HERO_CONTENT: Record<HeroVariant, HeroContentConfig> = {
     headline: "Borders Made Effortless",
     secondaryLines: ["Tourist.", "Business.", "Student.", "Work."],
     description:
-      "Expert visa assistance and travel documentation for 190+ countries with a 98% approval success rate.",
+      "Visa documentation guidance and application assistance. Decisions are made by the relevant authorities and approval cannot be guaranteed.",
     ctas: [
       { label: "Start Application", href: "/start-my-trip", intent: "primary", icon: FileCheck2 },
       { label: "Book Consultation", href: "/consultation", intent: "secondary", icon: PhoneCall },
@@ -76,7 +76,7 @@ export const HERO_CONTENT: Record<HeroVariant, HeroContentConfig> = {
     headline: "Your Journey, Curated",
     secondaryLines: ["Plan.", "Personalize.", "Perfect.", "Depart."],
     description:
-      "Work one-on-one with seasoned advisors who design itineraries around your taste, budget and ambitions.",
+      "Work one-on-one with a travel advisor to plan an itinerary around your taste, budget and ambitions.",
     ctas: [
       { label: "Book Consultation", href: "/consultation", intent: "primary", icon: PhoneCall },
       { label: "Meet Advisors", href: "/travel-advisor", intent: "secondary", icon: Users },
@@ -84,7 +84,7 @@ export const HERO_CONTENT: Record<HeroVariant, HeroContentConfig> = {
     ],
   },
   contact: {
-    eyebrow: "We're Here Around The Clock",
+    eyebrow: "Contact Jay Documentation Hub",
     headline: "Let's Plan Together",
     secondaryLines: ["Call.", "Chat.", "Email.", "Visit."],
     description:
@@ -105,7 +105,7 @@ export const FLOATING_CARDS: FloatingCard[] = [
   {
     id: "flights",
     title: "Flights",
-    subtitle: "Live offer search",
+    subtitle: "Flight offer search",
     icon: Plane,
     position: "left-[-1.5rem] top-[14%]",
     delay: 0,
